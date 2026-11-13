@@ -10,6 +10,9 @@ export type Category = 'RED' | 'YELLOW' | 'GREEN' | 'BLACK'
 
 export type AgeGroup = 'adult' | 'child' | 'unknown'
 
+/** Alert / Voice / Pain / Unresponsive — JumpSTART mental status. */
+export type Avpu = 'A' | 'V' | 'P' | 'U'
+
 /** `START` = adults only. `JUMPSTART_AUTO` = JumpSTART for age < 8. */
 export type Protocol = 'START' | 'JUMPSTART_AUTO'
 
@@ -33,14 +36,35 @@ export interface TriageInputs {
   capRefillSec: number | null
   followsCommands: boolean | null
   ageYears: number | null
+  /** JumpSTART: palpable (central) pulse. */
+  pulse: boolean | null
+  /** JumpSTART: AVPU mental status. */
+  avpu: Avpu | null
+  /** JumpSTART: breathing resumed after 5 rescue breaths. */
+  breathingAfterRescueBreaths: boolean | null
 }
 
 export interface TriageResult {
-  category: Category
+  /**
+   * `null` means the algorithm cannot decide yet — the UI must collect the
+   * fields listed in `missingInputs`. Never persist a patient with a null
+   * category.
+   */
+  category: Category | null
   /** Human-readable audit trail, e.g. ["Not walking", "RR > 30 → RED"]. */
   reasonPath: string[]
   /** Inputs the algorithm still needs before it can decide. */
   missingInputs: (keyof TriageInputs)[]
+}
+
+/** A result the rules engine has actually decided. */
+export interface DecidedTriageResult extends TriageResult {
+  category: Category
+  missingInputs: []
+}
+
+export function isDecided(result: TriageResult): result is DecidedTriageResult {
+  return result.category !== null
 }
 
 export interface GeoPoint {
@@ -122,4 +146,7 @@ export const EMPTY_INPUTS: TriageInputs = {
   capRefillSec: null,
   followsCommands: null,
   ageYears: null,
+  pulse: null,
+  avpu: null,
+  breathingAfterRescueBreaths: null,
 }

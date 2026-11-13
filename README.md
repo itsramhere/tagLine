@@ -18,7 +18,8 @@ Tagline is:
 
 ## Status
 
-Scaffold (Phase 1). See `TAGLINE_PLAN.md` for the full build plan.
+Scaffold + deterministic triage rules engine (Phase 2). See `TAGLINE_PLAN.md` for the full build
+plan.
 
 ## Getting started
 
