@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-triage-red: #dc2626;
+  --color-triage-yellow: #eab308;
+  --color-triage-green: #16a34a;
+  --color-triage-black: #1f2937;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-slate-950 text-slate-100 antialiased;
+}
