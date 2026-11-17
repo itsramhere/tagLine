@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 export default function Landing() {
   return (
-    <main className="mx-auto flex min-h-full max-w-5xl flex-col justify-center gap-10 px-6 py-16">
+    <main id="main" className="mx-auto flex min-h-full max-w-5xl flex-col justify-center gap-10 px-6 py-16">
       <header className="space-y-4">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-400">
           Mass-casualty triage

@@ -1,63 +1,91 @@
 import type { GeoPoint } from '../triage/types.ts'
 
+/**
+ * Phase 9: seeded hospital list for the demo city.
+ *
+ * Fictional names and capacities — no real facility data anywhere in this repo.
+ * Phase 7's transport plan reads this list; Phase 3 can replace it with a
+ * Firestore collection without changing the planner's signature.
+ */
 export interface Hospital {
   id: string
   name: string
   location: GeoPoint
-  /** Fictional demo capacities. */
-  traumaBeds: number
-  burnBeds: number
+  /** Total treatment bays. */
+  capacity: number
+  /** Bays currently free. */
+  available: number
+  /** Trauma centre level, 1 = highest. `null` = not a trauma centre. */
+  traumaLevel: 1 | 2 | 3 | null
+  /** Whether the facility can take paediatric casualties. */
   pediatric: boolean
+  /** Whether the facility can take burns. */
+  burns: boolean
 }
 
-/** Seeded demo-city hospital list (Phase 9 fills in the real coordinates). */
 export const HOSPITALS: readonly Hospital[] = [
   {
-    id: 'h1',
-    name: 'Riverside General',
-    location: { lat: 0, lng: 0 },
-    traumaBeds: 12,
-    burnBeds: 4,
+    id: 'harbor-general',
+    name: 'Harbor General',
+    location: { lat: 37.7793, lng: -122.4192 },
+    capacity: 48,
+    available: 12,
+    traumaLevel: 1,
     pediatric: true,
+    burns: true,
   },
   {
-    id: 'h2',
-    name: 'St. Aloysius Trauma Center',
-    location: { lat: 0, lng: 0 },
-    traumaBeds: 18,
-    burnBeds: 0,
+    id: 'mission-trauma',
+    name: 'Mission Trauma Center',
+    location: { lat: 37.7599, lng: -122.4148 },
+    capacity: 32,
+    available: 5,
+    traumaLevel: 1,
     pediatric: false,
+    burns: false,
   },
   {
-    id: 'h3',
-    name: 'Northgate Medical',
-    location: { lat: 0, lng: 0 },
-    traumaBeds: 8,
-    burnBeds: 2,
+    id: 'presidio-medical',
+    name: 'Presidio Medical',
+    location: { lat: 37.7989, lng: -122.4662 },
+    capacity: 24,
+    available: 9,
+    traumaLevel: 2,
     pediatric: true,
+    burns: false,
   },
   {
-    id: 'h4',
-    name: 'Mercy Burn Unit',
-    location: { lat: 0, lng: 0 },
-    traumaBeds: 4,
-    burnBeds: 16,
-    pediatric: false,
-  },
-  {
-    id: 'h5',
-    name: 'Children’s Hospital of the Valley',
-    location: { lat: 0, lng: 0 },
-    traumaBeds: 10,
-    burnBeds: 2,
+    id: 'bayview-community',
+    name: 'Bayview Community',
+    location: { lat: 37.7299, lng: -122.3901 },
+    capacity: 18,
+    available: 7,
+    traumaLevel: 3,
     pediatric: true,
+    burns: false,
   },
   {
-    id: 'h6',
-    name: 'Lakeshore Community',
-    location: { lat: 0, lng: 0 },
-    traumaBeds: 6,
-    burnBeds: 0,
+    id: 'sunset-childrens',
+    name: 'Sunset Children\u2019s',
+    location: { lat: 37.7601, lng: -122.4943 },
+    capacity: 20,
+    available: 6,
+    traumaLevel: 2,
+    pediatric: true,
+    burns: true,
+  },
+  {
+    id: 'richmond-field',
+    name: 'Richmond Field Station',
+    location: { lat: 37.7801, lng: -122.4752 },
+    capacity: 12,
+    available: 12,
+    traumaLevel: null,
     pediatric: false,
+    burns: false,
   },
 ]
+
+export function getHospitals(): readonly Hospital[] {
+  return HOSPITALS
+}

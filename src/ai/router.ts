@@ -78,6 +78,15 @@ export async function routeExtraction(note: string): Promise<AiCallResult<Extrac
     return { result: EMPTY_EXTRACTION, route, latencyMs: 0 }
   }
 
+  if (route === 'CLOUD') {
+    // Phase 3 moves this call into the Firebase hybrid SDK
+    // (`inferenceMode: PREFER_ON_DEVICE`). Until then the only wired backend is
+    // the on-device Prompt API, so a browser without Nano degrades to rules
+    // rather than pretending a cloud call happened.
+    recordRoute({ task: 'extractInputs', route: 'RULES_ONLY', latencyMs: 0, at: Date.now() })
+    return { result: EMPTY_EXTRACTION, route: 'RULES_ONLY', latencyMs: 0 }
+  }
+
   try {
     const result = await extractInputs(note)
     const latencyMs = Math.round(now() - started)

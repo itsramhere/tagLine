@@ -1,4 +1,4 @@
-import type { Patient } from '../triage/types.ts'
+import type { Category, Patient } from '../triage/types.ts'
 import { findPatient, insertPatient, listPatients, patchPatient, subscribePatients } from './localStore.ts'
 
 /**
@@ -28,4 +28,28 @@ export function getPatient(id: string): Patient | undefined {
 
 export function subscribeToPatients(onChange: (patients: Patient[]) => void): () => void {
   return subscribePatients(onChange)
+}
+
+/** The commander accepts the rules engine's category and clears the flag. */
+export function acceptReview(id: string): void {
+  patchPatient(id, { needsReview: false })
+}
+
+/**
+ * The commander overrides the category. The rules engine's original path is
+ * kept in `rulesReasonPath` and the change is appended to `history`, so the
+ * audit trail never loses who decided what.
+ */
+export function overrideCategory(id: string, category: Category, by: string): void {
+  const patient = findPatient(id)
+  if (!patient) return
+  patchPatient(id, {
+    category,
+    needsReview: false,
+    history: [...patient.history, { at: Date.now(), category, by }],
+  })
+}
+
+export function markTransported(id: string, hospitalId?: string): void {
+  patchPatient(id, { status: 'TRANSPORTED', ...(hospitalId ? { hospitalId } : {}) })
 }

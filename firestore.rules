@@ -1,0 +1,86 @@
+rules_version = '2';
+
+// Tagline — Firestore security rules.
+//
+// Written but NOT deployed. Deploy with:
+//   firebase deploy --only firestore:rules
+//
+// Model: every document lives under an incident, and only medics who have
+// joined that incident (a doc in incidents/{id}/medics/{uid}) may touch it.
+// Patients are never deleted — a casualty record is evidence.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isIncidentMedic(incidentId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/incidents/$(incidentId)/medics/$(request.auth.uid));
+    }
+
+    // The category is always produced by the START/JumpSTART rules engine, so
+    // the enum is the only thing worth enforcing here.
+    function validCategory(value) {
+      return value in ['RED', 'YELLOW', 'GREEN', 'BLACK'];
+    }
+
+    function validPatientCreate() {
+      let p = request.resource.data;
+      return p.medicId == request.auth.uid
+        && p.tagNumber is string
+        && p.tagNumber.size() > 0
+        && validCategory(p.category)
+        && p.needsReview is bool
+        && p.status in ['ON_SCENE', 'TRANSPORTED']
+        && p.createdAtClient is number;
+    }
+
+    // Updates are allowed for any joined medic: the incident commander
+    // overrides categories and marks patients transported from the board.
+    function validPatientUpdate() {
+      let p = request.resource.data;
+      return validCategory(p.category)
+        && p.needsReview is bool
+        && p.status in ['ON_SCENE', 'TRANSPORTED'];
+    }
+
+    match /incidents/{incidentId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isIncidentMedic(incidentId);
+      allow delete: if false;
+
+      // A medic may only write their own membership document.
+      match /medics/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && uid == request.auth.uid;
+        allow delete: if false;
+      }
+
+      match /patients/{patientId} {
+        allow read: if isIncidentMedic(incidentId);
+        allow create: if isIncidentMedic(incidentId) && validPatientCreate();
+        allow update: if isIncidentMedic(incidentId) && validPatientUpdate();
+        allow delete: if false;
+      }
+
+      // Plans are append-only: a generated transport plan or SITREP is a record
+      // of what the commander was told at that moment.
+      match /plans/{planId} {
+        allow read: if isIncidentMedic(incidentId);
+        allow create: if isIncidentMedic(incidentId)
+          && request.resource.data.kind in ['DISTRIBUTION', 'SITREP']
+          && request.resource.data.text is string;
+        allow update, delete: if false;
+      }
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

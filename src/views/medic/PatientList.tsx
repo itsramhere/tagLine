@@ -10,7 +10,7 @@ export default function PatientList() {
   const mine = patients.filter((patient) => patient.medicId === medic.uid)
 
   return (
-    <main className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 py-6">
+    <main id="main" className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 py-6">
       <header className="flex items-center justify-between">
         <Link to="/medic" className="text-sm text-slate-400 hover:text-slate-200">
           ← Medic

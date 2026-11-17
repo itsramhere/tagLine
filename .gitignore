@@ -34,3 +34,7 @@ Thumbs.db
 
 # Planning docs
 TAGLINE_PLAN.md
+
+# Local tooling
+.autopilot/
+__pycache__/

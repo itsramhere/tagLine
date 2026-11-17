@@ -16,3 +16,43 @@ body,
 body {
   @apply bg-slate-950 text-slate-100 antialiased;
 }
+
+/* Newest map pin: a short pulse so a syncing tag is impossible to miss. */
+@keyframes pin-pulse {
+  0% {
+    stroke-width: 2;
+    stroke-opacity: 1;
+  }
+  50% {
+    stroke-width: 12;
+    stroke-opacity: 0.15;
+  }
+  100% {
+    stroke-width: 2;
+    stroke-opacity: 1;
+  }
+}
+
+.pin-pulse {
+  animation: pin-pulse 1.6s ease-out 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-pulse {
+    animation: none;
+  }
+}
+
+/* Phase 8: a visible focus ring everywhere, including on dark surfaces. */
+:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Leaflet's default controls are too small to hit with a gloved thumb. */
+.leaflet-control-zoom a {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  line-height: 2.25rem;
+  font-size: 1.25rem;
+}

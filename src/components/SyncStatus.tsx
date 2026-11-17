@@ -1,10 +1,16 @@
+import { useOnline } from '../hooks/useOnline.ts'
+
 /**
- * Phase 5: online/offline indicator plus "N tags waiting to sync".
+ * Phase 5/8: online/offline indicator plus "N tags waiting to sync".
+ *
+ * The dot is decorative; the word carries the meaning, and the whole thing is a
+ * polite live region so the transition is announced.
  */
 export default function SyncStatus({ pending = 0 }: { pending?: number }) {
-  const online = typeof navigator === 'undefined' ? true : navigator.onLine
+  const online = useOnline()
+
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-2 text-sm" role="status" aria-live="polite">
       <span
         className={`h-2.5 w-2.5 rounded-full ${online ? 'bg-emerald-400' : 'bg-amber-400'}`}
         aria-hidden="true"

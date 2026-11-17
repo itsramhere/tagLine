@@ -15,6 +15,8 @@ interface Props {
   confirmLabel: string
   onConfirm: () => void
   onStartOver: () => void
+  /** Set when the AI's own reading disagreed with the rules engine. */
+  warning?: string | null
 }
 
 /** The huge colored result card — the thing the medic reads at arm's length. */
@@ -25,12 +27,18 @@ export default function ResultCard({
   confirmLabel,
   onConfirm,
   onStartOver,
+  warning = null,
 }: Props) {
   const style = STYLES[category]
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={`rounded-3xl p-6 ${style.bg} ${style.text}`}>
+      <div
+        role="status"
+        aria-live="assertive"
+        aria-label={`Triage result: ${category}, ${CATEGORY_LABEL[category]}`}
+        className={`rounded-3xl p-6 ${style.bg} ${style.text}`}
+      >
         <div className="flex items-center gap-4">
           <span className="text-5xl leading-none" aria-hidden="true">
             {style.icon}
@@ -49,6 +57,15 @@ export default function ResultCard({
           ))}
         </ol>
       </div>
+
+      {warning && (
+        <p
+          role="status"
+          className="rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-300 ring-1 ring-amber-500/30"
+        >
+          {warning} — flagged for command review.
+        </p>
+      )}
 
       <div className="flex items-center justify-between">
         <RouteBadge route={route} />

@@ -15,25 +15,28 @@ export default function MedicHome() {
 
   const [aiStatus, setAiStatus] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
 
   async function handlePrepare() {
     setPreparing(true)
+    setProgress(null)
     try {
-      const availability = await prepareOnDeviceModel()
+      const availability = await prepareOnDeviceModel(setProgress)
       setAiStatus(
         availability === 'available'
-          ? 'On-device AI ready.'
+          ? 'On-device AI ready — tagging works with no network.'
           : availability === 'downloadable' || availability === 'downloading'
-            ? 'On-device model is downloading…'
+            ? 'On-device model is still downloading. Keep this tab open and try again.'
             : 'On-device AI unavailable — cloud or rules will be used.',
       )
     } finally {
       setPreparing(false)
+      setProgress(null)
     }
   }
 
   return (
-    <main className="mx-auto flex min-h-full max-w-md flex-col gap-6 px-5 py-6">
+    <main id="main" className="mx-auto flex min-h-full max-w-md flex-col gap-6 px-5 py-6">
       <header className="flex items-center justify-between">
         <Link to="/" className="text-sm text-slate-400 hover:text-slate-200">
           ← Tagline
@@ -64,7 +67,22 @@ export default function MedicHome() {
         >
           {preparing ? 'Checking…' : 'Prepare offline AI'}
         </button>
-        <p className="mt-2 text-xs text-slate-500">
+        {preparing && progress !== null && (
+          <div
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-700"
+            role="progressbar"
+            aria-label="On-device model download"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress * 100)}
+          >
+            <div
+              className="h-full rounded-full bg-sky-500 transition-[width] duration-300"
+              style={{ width: `${Math.round(progress * 100)}%` }}
+            />
+          </div>
+        )}
+        <p className="mt-2 text-xs text-slate-500" role="status">
           {aiStatus ?? 'Downloads the on-device model so tagging works with no network.'}
         </p>
       </section>

@@ -1,0 +1,38 @@
+{
+  "conditions": [
+    {
+      "name": "is_demo",
+      "expression": "app.buildType == 'demo'",
+      "tagColor": "BLUE"
+    }
+  ],
+  "parameters": {
+    "triage_protocol": {
+      "defaultValue": { "value": "JUMPSTART_AUTO" },
+      "description": "START = adults only. JUMPSTART_AUTO = JumpSTART for age < 8.",
+      "valueType": "STRING"
+    },
+    "ondevice_enabled": {
+      "defaultValue": { "value": "true" },
+      "description": "Kill switch: false forces every extraction to the cloud.",
+      "valueType": "BOOLEAN"
+    },
+    "cloud_model": {
+      "defaultValue": { "value": "gemini-2.5-flash" },
+      "description": "Cloud model for transport planning and SITREP. Check the AI Logic models page before changing.",
+      "valueType": "STRING"
+    },
+    "flag_on_disagreement": {
+      "defaultValue": { "value": "true" },
+      "description": "Set needsReview when the AI's reading disagrees with the rules engine.",
+      "valueType": "BOOLEAN"
+    }
+  },
+  "version": {
+    "versionNumber": "1",
+    "updateTime": "2026-11-14T00:00:00.000Z",
+    "updateUser": { "email": "demo@example.com" },
+    "updateOrigin": "CONSOLE",
+    "updateType": "INCREMENTAL_UPDATE"
+  }
+}

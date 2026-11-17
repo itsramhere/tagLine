@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { crossCheck } from '../../ai/crossCheck.ts'
 import { routeExtraction } from '../../ai/router.ts'
 import SyncStatus from '../../components/SyncStatus.tsx'
 import { getIncident } from '../../data/incidents.ts'
+import { REMOTE_CONFIG_DEFAULTS } from '../../firebase/remoteConfig.ts'
 import { getMedic } from '../../data/localStore.ts'
 import { addPatient, getPatient, retriagePatient } from '../../data/patients.ts'
 import { triage } from '../../triage/triage.ts'
 import {
   EMPTY_INPUTS,
   type Avpu,
+  type Category,
   type InferenceRoute,
   type TriageInputs,
   type TriageResult,
@@ -45,6 +48,7 @@ export default function TagPatient() {
   })
   const [note, setNote] = useState(existing?.note ?? '')
   const [route, setRoute] = useState<InferenceRoute>(existing?.route ?? 'RULES_ONLY')
+  const [aiCategory, setAiCategory] = useState<Category | null>(existing?.aiCategory ?? null)
   const [busy, setBusy] = useState(false)
   const [photoName, setPhotoName] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -64,6 +68,7 @@ export default function TagPatient() {
       const merged = mergeInputs(inputs, extraction.result.inputs)
       setInputs(merged)
       setRoute(extraction.route)
+      setAiCategory(extraction.result.aiCategory)
 
       const next = triage(merged, incident.protocol)
       setResult(next)
@@ -94,13 +99,22 @@ export default function TagPatient() {
       const location = await getLocation(incident.center)
       const at = Date.now()
 
+      // The rules engine owns the category. The AI's own reading only decides
+      // whether a human should look again before this tag leaves the scene.
+      const check = crossCheck({
+        rulesCategory: result.category,
+        aiCategory,
+        flagOnDisagreement: REMOTE_CONFIG_DEFAULTS.flag_on_disagreement,
+      })
+
       if (existing) {
         retriagePatient(existing.id, {
           category: result.category,
           rulesReasonPath: result.reasonPath,
           inputs,
+          aiCategory: aiCategory ?? undefined,
           route,
-          needsReview: false,
+          needsReview: check.needsReview,
           history: [...existing.history, { at, category: result.category, by: medic.uid }],
         })
       } else {
@@ -109,7 +123,8 @@ export default function TagPatient() {
           category: result.category,
           rulesReasonPath: result.reasonPath,
           inputs,
-          needsReview: false,
+          aiCategory: aiCategory ?? undefined,
+          needsReview: check.needsReview,
           note,
           injuries: [],
           ageGroup: ageGroupFor(inputs.ageYears),
@@ -135,12 +150,13 @@ export default function TagPatient() {
     setNote('')
     setPhotoName(null)
     setRoute('RULES_ONLY')
+    setAiCategory(null)
     setToast(null)
     setStep('describe')
   }
 
   return (
-    <main className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 py-6">
+    <main id="main" className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 py-6">
       <header className="flex items-center justify-between">
         <Link to="/medic" className="text-sm text-slate-400 hover:text-slate-200">
           ← Medic
@@ -169,25 +185,37 @@ export default function TagPatient() {
               type="button"
               onClick={speech.listening ? speech.stop : speech.start}
               disabled={!speech.supported}
+              aria-pressed={speech.listening}
+              aria-label={speech.listening ? 'Stop dictating the note' : 'Dictate the note'}
               className="rounded-xl bg-slate-800 py-4 text-base font-bold text-white ring-1 ring-slate-600 active:scale-95 disabled:opacity-40"
             >
-              {speech.listening ? '■ Stop' : '🎤 Speak'}
+              <span aria-hidden="true">{speech.listening ? '■' : '🎤'}</span>{' '}
+              {speech.listening ? 'Stop' : 'Speak'}
             </button>
 
             <label className="flex cursor-pointer items-center justify-center rounded-xl bg-slate-800 py-4 text-base font-bold text-white ring-1 ring-slate-600 active:scale-95">
-              📷 Photo
+              <span aria-hidden="true">📷</span> Photo
               <input
                 type="file"
                 accept="image/*"
                 capture="environment"
                 className="hidden"
+                aria-label="Attach a wound photo"
                 onChange={(event) => setPhotoName(event.target.files?.[0]?.name ?? null)}
               />
             </label>
           </div>
 
-          {photoName && <p className="text-xs text-slate-400">Attached: {photoName}</p>}
-          {speech.error && <p className="text-xs text-amber-400">{speech.error}</p>}
+          {photoName && (
+            <p className="text-xs text-slate-400" role="status">
+              Attached: {photoName}
+            </p>
+          )}
+          {speech.error && (
+            <p className="text-xs text-amber-400" role="alert">
+              {speech.error}
+            </p>
+          )}
 
           <button
             type="button"
@@ -207,7 +235,13 @@ export default function TagPatient() {
       {step === 'questions' && (
         <section className="flex flex-col gap-4">
           {toast && (
-            <p className="rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-300">{toast}</p>
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+            >
+              {toast}
+            </p>
           )}
 
           {question ? (
@@ -230,6 +264,11 @@ export default function TagPatient() {
           confirmLabel={existing ? 'Save re-triage' : 'Confirm tag'}
           onConfirm={handleConfirm}
           onStartOver={startOver}
+          warning={
+            result.category && aiCategory && aiCategory !== result.category
+              ? `AI read ${aiCategory}, rules decided ${result.category}`
+              : null
+          }
         />
       )}
     </main>

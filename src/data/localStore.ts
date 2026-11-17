@@ -66,12 +66,37 @@ export function patchPatient(id: string, patch: Partial<Patient>): void {
   emit()
 }
 
+/** Wipe the local store (demo reset, and tests). */
+export function clearPatients(): void {
+  patients = []
+  persist()
+  emit()
+}
+
 export function subscribePatients(listener: Listener): () => void {
   listeners.add(listener)
   listener(patients)
   return () => {
     listeners.delete(listener)
   }
+}
+
+/**
+ * Cross-tab live updates.
+ *
+ * `localStorage` fires `storage` in every *other* tab of the same origin, so a
+ * medic tagging on `/medic` makes the command board on `/command` fill in
+ * immediately — the same "board lights up" moment Firestore will give us in
+ * Phase 3, with no backend at all.
+ */
+function onStorage(event: StorageEvent): void {
+  if (event.key !== null && event.key !== PATIENTS_KEY) return
+  patients = readPatients()
+  emit()
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', onStorage)
 }
 
 export interface LocalMedic {
