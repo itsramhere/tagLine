@@ -28,6 +28,12 @@ export function ageGroupFor(ageYears: number | null): AgeGroup {
   return ageYears < CHILD_AGE_CUTOFF_YEARS ? 'child' : 'adult'
 }
 
+/** HH:MM in the device's local time, for tag rows and the verdict line. */
+export function clockTime(at: number): string {
+  const date = new Date(at)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
 /** e.g. "M2-007" — medic short id plus a per-medic counter. */
 export function nextTagNumber(shortId: string): string {
   const used = listPatients().filter((patient) => patient.tagNumber.startsWith(`${shortId}-`)).length

@@ -11,6 +11,16 @@ export interface StackedRouteBarProps {
   className?: string
 }
 
+const FILLS = {
+  device: '#7c5cff',
+  cloud: '#3d86ff',
+  rules: '#6d7278',
+} as const
+
+/**
+ * "Where the AI ran" — a 10px bar plus the same numbers in words. The bar is
+ * decorative; the legend is the accessible content.
+ */
 export default function StackedRouteBar({ counts, className = '' }: StackedRouteBarProps) {
   const { onDevice, cloud, rules } = counts
   const total = onDevice + cloud + rules
@@ -20,38 +30,39 @@ export default function StackedRouteBar({ counts, className = '' }: StackedRoute
   const rulesPct = total > 0 ? Math.max(0, 100 - devicePct - cloudPct) : 0
 
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      <div className="text-sm text-muted">
-        {STRINGS.command.routeBarText(devicePct, cloudPct, rulesPct, total)}
-      </div>
-      <div
-        className="flex h-2 w-full overflow-hidden rounded-full bg-surface-2"
-        aria-hidden="true"
-      >
+    <div
+      className={`grid grid-cols-[auto_1fr_auto] items-center gap-[18px] border-t border-line px-5 py-2.5 text-[15px] ${className}`}
+    >
+      <span className="font-bold">{STRINGS.command.whereAiRan}</span>
+
+      <div className="flex h-2.5 w-full" aria-hidden="true">
         {total > 0 ? (
           <>
             {devicePct > 0 && (
-              <span
-                style={{ width: `${devicePct}%`, backgroundColor: '#7B5CFF' }}
-                className="h-full"
-              />
+              <span style={{ width: `${devicePct}%`, backgroundColor: FILLS.device }} />
             )}
             {cloudPct > 0 && (
-              <span
-                style={{ width: `${cloudPct}%`, backgroundColor: '#3D8BFF' }}
-                className="h-full"
-              />
+              <span style={{ width: `${cloudPct}%`, backgroundColor: FILLS.cloud }} />
             )}
             {rulesPct > 0 && (
-              <span
-                style={{ width: `${rulesPct}%`, backgroundColor: '#8A929C' }}
-                className="h-full"
-              />
+              <span style={{ width: `${rulesPct}%`, backgroundColor: FILLS.rules }} />
             )}
           </>
         ) : (
-          <span className="h-full w-full bg-surface-2" />
+          <span className="w-full bg-line" />
         )}
+      </div>
+
+      <div className="flex gap-[18px] text-muted">
+        <span>
+          {STRINGS.routes.legendDevice} <b className="mono text-text">{devicePct}%</b>
+        </span>
+        <span>
+          {STRINGS.routes.legendCloud} <b className="mono text-text">{cloudPct}%</b>
+        </span>
+        <span>
+          {STRINGS.routes.legendRules} <b className="mono text-text">{rulesPct}%</b>
+        </span>
       </div>
     </div>
   )

@@ -1,46 +1,59 @@
 @import 'tailwindcss';
 
+/*
+ * Calm Ops tokens.
+ *
+ * Dispatch / incident-command software, not a SaaS dashboard: flat surfaces
+ * divided by 1px rules, square corners, monospaced figures. Triage colours are
+ * for categories only — never for buttons or errors.
+ */
 @theme {
-  /* surfaces (dark is the default) */
-  --color-bg:        #0F1216;
-  --color-surface:   #171B21;
-  --color-surface-2: #1D222A;
-  --color-line:      #2A3038;
-  --color-text:      #E8ECF0;  /* 15.8:1 on bg */
-  --color-muted:     #AAB3BD;  /* 8.6:1 on bg; use for secondary text only */
-  --color-warn:      #FFB14A;  /* offline / queued, the ONLY non-triage alert colour */
-  --color-focus:     #9CC3FF;
+  /* surfaces (night is the default) */
+  --color-bg: #111315;
+  --color-raise: #16191c;
+  --color-line: #2b2f34;
+  --color-line2: #3a3f45;
+
+  /* text */
+  --color-text: #e6e4df;
+  --color-muted: #9da1a6;
+  --color-warn: #f0a33a;
+  --color-warn-bg: #2a1f10;
+  --color-focus: #8fb4ff;
 
   /* triage, used ONLY for categories */
-  --color-t-red:    #FF6B62;
-  --color-t-yellow: #F4B400;
-  --color-t-green:  #3CC47C;
-  --color-t-black:  #E8ECF0;  /* expectant on dark = light ✕ mark, with the word */
+  --color-t-red: #ff5d52;
+  --color-t-yellow: #f2b705;
+  --color-t-green: #3fbf73;
+  --color-t-black: #e6e4df;
 
-  /* AI routes, used ONLY for route badges and the route bar */
-  --color-r-device: #B9A8FF;  /* text/icon; bar fill #7B5CFF */
-  --color-r-cloud:  #8FBBFF;  /* text/icon; bar fill #3D8BFF */
-  --color-r-rules:  #AAB3BD;  /* bar fill #8A929C */
+  /* AI routes, used ONLY for route labels and the route bar */
+  --color-r-device: #b49cff;
+  --color-r-cloud: #7fb0ff;
+  --color-r-rules: #9da1a6;
 
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --radius-card: 12px;
-  --radius-btn: 14px;
+  --font-sans: 'Public Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-[data-theme="day"] {
-  --color-bg:        #F7F8FA;
-  --color-surface:   #FFFFFF;
-  --color-surface-2: #EEF1F4;
-  --color-line:      #D3D9DF;
-  --color-text:      #0F1216;
-  --color-muted:     #4A535D;
-  --color-t-red:    #C8201A;
-  --color-t-yellow: #8A6500;
-  --color-t-green:  #167A43;
-  --color-t-black:  #0F1216;
-  --color-r-device: #5B3EE8;
-  --color-r-cloud:  #1F5FD1;
-  --color-warn:      #9A5200;
+/* Day mode applies to the medic screens only. /command is always night. */
+[data-theme='day'] {
+  --color-bg: #f2f1ec;
+  --color-raise: #ffffff;
+  --color-line: #d5d2c9;
+  --color-line2: #bdb9ae;
+  --color-text: #14161a;
+  --color-muted: #55595f;
+  --color-warn: #8a5200;
+  --color-warn-bg: #fdf1de;
+  --color-focus: #1f5fd1;
+  --color-t-red: #c8201a;
+  --color-t-yellow: #8a6500;
+  --color-t-green: #167a43;
+  --color-t-black: #14161a;
+  --color-r-device: #5b3ee8;
+  --color-r-cloud: #1f5fd1;
+  --color-r-rules: #55595f;
 }
 
 html,
@@ -50,37 +63,121 @@ body,
 }
 
 body {
+  margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.medic {
-  font-size: 18px;
+/* Numbers, tag ids, times and latencies are always monospaced. */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
   outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
+::selection {
+  background: var(--color-focus);
+  color: var(--color-bg);
+}
+
+/* Thin, quiet scrollbars so the rules stay the loudest lines on screen. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line2) transparent;
+}
+
+/* The new-pin ring on the map is the one round thing in the app. */
 @keyframes pin-ring {
   0% {
-    transform: scale(0.8);
+    transform: scale(0.85);
     opacity: 1;
   }
   100% {
-    transform: scale(1.4);
+    transform: scale(1.5);
     opacity: 0;
   }
 }
 
 .pin-ring {
-  animation: pin-ring 1.5s ease-out infinite;
+  animation: pin-ring 1.6s ease-out infinite;
+}
+
+/* Leaflet: darken the tiles only, never the markers. */
+.leaflet-container {
+  background: #1a1c1f;
+  font-family: var(--font-sans);
+}
+
+.leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.15) brightness(0.75) contrast(1.1);
+}
+
+.leaflet-control-zoom {
+  border: 1px solid var(--color-line2) !important;
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+
+.leaflet-control-zoom a {
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  font-size: 20px !important;
+  background: var(--color-bg) !important;
+  color: var(--color-text) !important;
+  border-bottom: 1px solid var(--color-line) !important;
+  border-radius: 0 !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: var(--color-raise) !important;
+}
+
+.leaflet-control-attribution {
+  background: rgb(0 0 0 / 0.55) !important;
+  color: #bbb !important;
+  font-size: 11px !important;
+  padding: 0 4px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #ddd !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--color-raise) !important;
+  color: var(--color-text) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 0 0 1px var(--color-line2) !important;
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px !important;
+  font-size: 14px !important;
+}
+
+.leaflet-tooltip {
+  background: var(--color-bg) !important;
+  color: var(--color-text) !important;
+  border: 1px solid var(--color-line2) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font-family: var(--font-mono) !important;
+  font-size: 12px !important;
+}
+
+.leaflet-tooltip-top:before {
+  border-top-color: var(--color-line2) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -90,10 +187,11 @@ body {
     animation: none !important;
     transition: none !important;
   }
+
   .pin-ring {
     animation: none !important;
     transform: none;
-    opacity: 0.8;
+    opacity: 0.85;
   }
 }
 
@@ -103,12 +201,4 @@ body {
   .btn {
     border: 2px solid CanvasText !important;
   }
-}
-
-/* Leaflet's default controls are too small to hit with a gloved thumb. */
-.leaflet-control-zoom a {
-  min-width: 2.25rem;
-  min-height: 2.25rem;
-  line-height: 2.25rem;
-  font-size: 1.25rem;
 }

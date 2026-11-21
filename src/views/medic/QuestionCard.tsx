@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import BigButton from '../../components/BigButton.tsx'
 import YesNoQuestion from '../../components/YesNoQuestion.tsx'
+import { STRINGS } from '../../strings.ts'
 import type { Avpu } from '../../triage/types.ts'
 import type { Question } from './questions.ts'
 
@@ -13,9 +15,11 @@ const AVPU_OPTIONS: { value: Avpu; label: string }[] = [
 export interface QuestionCardProps {
   question: Question
   onAnswer: (value: boolean | number | Avpu) => void
+  /** e.g. "Your note didn't say. 1 question." */
+  eyebrow?: string
 }
 
-export default function QuestionCard({ question, onAnswer }: QuestionCardProps) {
+export default function QuestionCard({ question, onAnswer, eyebrow }: QuestionCardProps) {
   const [text, setText] = useState('')
 
   function submitNumber() {
@@ -26,31 +30,27 @@ export default function QuestionCard({ question, onAnswer }: QuestionCardProps) 
   }
 
   if (question.kind === 'boolean') {
-    return (
-      <YesNoQuestion
-        question={question.label}
-        onAnswer={(val) => onAnswer(val)}
-      />
-    )
+    return <YesNoQuestion question={question.label} eyebrow={eyebrow} onAnswer={onAnswer} />
   }
 
   if (question.kind === 'avpu') {
     return (
-      <div className="flex flex-col gap-4 py-4">
-        <h2 className="text-[22px] font-semibold text-text leading-snug">
+      <div>
+        {eyebrow && <div className="mb-2.5 text-[15px] text-muted">{eyebrow}</div>}
+        <h2 className="mb-7 max-w-[640px] text-[34px] font-bold leading-[1.2] tracking-[-0.015em]">
           {question.label}
         </h2>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid max-w-[460px] grid-cols-2 gap-3">
           {AVPU_OPTIONS.map((option) => (
-            <button
+            <BigButton
               key={option.value}
-              type="button"
+              variant="ghost"
+              tall
               onClick={() => onAnswer(option.value)}
-              className="min-h-[72px] rounded-[--radius-btn] border border-line bg-surface-2 text-text text-lg font-bold flex items-center justify-center hover:bg-surface active:opacity-80 transition-colors cursor-pointer select-none focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus"
             >
-              <span className="mr-1.5 opacity-60 font-mono">{option.value}</span>
+              <span className="mono mr-2 text-[16px] opacity-60">{option.value}</span>
               {option.label}
-            </button>
+            </BigButton>
           ))}
         </div>
       </div>
@@ -58,11 +58,12 @@ export default function QuestionCard({ question, onAnswer }: QuestionCardProps) 
   }
 
   return (
-    <div className="flex flex-col gap-4 py-4">
-      <h2 className="text-[22px] font-semibold text-text leading-snug">
+    <div>
+      {eyebrow && <div className="mb-2.5 text-[15px] text-muted">{eyebrow}</div>}
+      <h2 className="mb-7 max-w-[640px] text-[34px] font-bold leading-[1.2] tracking-[-0.015em]">
         {question.label}
       </h2>
-      <div className="flex items-center gap-3">
+      <div className="flex max-w-[460px] items-center gap-3">
         <input
           type="number"
           inputMode="numeric"
@@ -73,17 +74,13 @@ export default function QuestionCard({ question, onAnswer }: QuestionCardProps) 
           onKeyDown={(event) => {
             if (event.key === 'Enter') submitNumber()
           }}
-          className="w-full rounded-[--radius-btn] bg-surface-2 border border-line px-4 py-4 text-2xl font-bold text-text focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus"
+          className="mono h-[72px] w-full border border-line2 bg-raise px-4 text-[28px] font-bold text-text focus:border-focus focus:outline-none"
           aria-label={question.label}
         />
-        {question.unit && <span className="text-base text-muted shrink-0">{question.unit}</span>}
-        <button
-          type="button"
-          onClick={submitNumber}
-          className="min-h-[60px] rounded-[--radius-btn] bg-text text-bg px-6 font-bold cursor-pointer hover:opacity-90 active:opacity-80 shrink-0"
-        >
-          Next
-        </button>
+        {question.unit && <span className="shrink-0 text-[16px] text-muted">{question.unit}</span>}
+        <BigButton variant="primary" onClick={submitNumber}>
+          {STRINGS.common.next}
+        </BigButton>
       </div>
     </div>
   )

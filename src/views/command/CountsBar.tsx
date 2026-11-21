@@ -1,71 +1,38 @@
-import { CATEGORY_LABEL, CATEGORY_ORDER, type Category } from '../../triage/types.ts'
 import { usePatients } from '../../data/usePatients.ts'
+import { STRINGS } from '../../strings.ts'
+import { CATEGORY_LABEL, CATEGORY_ORDER } from '../../triage/types.ts'
 import { countPatients } from './boardStats.ts'
 
-/** Color is never the only signal: every tile carries a label and an icon. */
-const STYLES: Record<Category, { icon: string; className: string }> = {
-  RED: { icon: '▲', className: 'bg-red-600 text-white' },
-  YELLOW: { icon: '◆', className: 'bg-yellow-400 text-slate-950' },
-  GREEN: { icon: '●', className: 'bg-green-600 text-white' },
-  BLACK: { icon: '✕', className: 'bg-slate-800 text-slate-100 ring-1 ring-slate-600' },
-}
-
-/** Phase 6: large RED / YELLOW / GREEN / BLACK counts, total, transported. */
+/** Four cells, one per category: label, count, how many still need transport. */
 export default function CountsBar() {
   const patients = usePatients()
   const counts = countPatients(patients)
 
   return (
-    <section aria-label="Casualty counts" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <section aria-label="Casualty scoreboard" className="grid grid-cols-2 border border-line sm:grid-cols-4">
       {CATEGORY_ORDER.map((category) => {
-        const style = STYLES[category]
+        const waiting = patients.filter(
+          (patient) => patient.category === category && patient.status === 'ON_SCENE',
+        ).length
+
         return (
           <div
             key={category}
-            className={`rounded-xl p-4 ${style.className}`}
             aria-label={`${counts.byCategory[category]} ${CATEGORY_LABEL[category]}`}
+            className="border-b border-line px-4 py-3.5 odd:border-r sm:border-b-0 sm:border-r sm:px-5 sm:py-4 sm:last:border-r-0"
           >
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide opacity-80">
-              <span aria-hidden="true">{style.icon}</span>
-              {category}
+            <div className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">
+              {STRINGS.categories[category]}
             </div>
-            <div className="mt-1 text-4xl font-black leading-none tabular-nums">
+            <div className="mt-1.5 text-[36px] font-bold leading-none tabular-nums sm:text-[44px]">
               {counts.byCategory[category]}
             </div>
-            <div className="mt-1 truncate text-[11px] font-medium opacity-75">
-              {CATEGORY_LABEL[category]}
+            <div className="mt-1.5 text-[14px] text-muted">
+              {waiting > 0 ? STRINGS.command.waitingForTransport(waiting) : '—'}
             </div>
           </div>
         )
       })}
-
-      <div
-        className="rounded-xl bg-slate-900 p-4 ring-1 ring-slate-700"
-        aria-label={`${counts.total} patient${counts.total === 1 ? '' : 's'} total`}
-      >
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Total</div>
-        <div className="mt-1 text-4xl font-black leading-none text-white tabular-nums">
-          {counts.total}
-        </div>
-        <div className="mt-1 text-[11px] font-medium text-slate-500">
-          {counts.onScene} on scene
-        </div>
-      </div>
-
-      <div
-        className="rounded-xl bg-slate-900 p-4 ring-1 ring-slate-700"
-        aria-label={`${counts.transported} transported`}
-      >
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Transported
-        </div>
-        <div className="mt-1 text-4xl font-black leading-none text-sky-300 tabular-nums">
-          {counts.transported}
-        </div>
-        <div className="mt-1 text-[11px] font-medium text-slate-500">
-          {counts.needsReview} to review
-        </div>
-      </div>
     </section>
   )
 }

@@ -1,24 +1,53 @@
-import { useEffect } from 'react'
-import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet'
+import { useEffect, useRef, useState } from 'react'
+import L from 'leaflet'
+import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { getIncident } from '../../data/incidents.ts'
 import { markTransported } from '../../data/patients.ts'
 import { usePatients } from '../../data/usePatients.ts'
+import { STRINGS } from '../../strings.ts'
 import { CATEGORY_LABEL, type Category, type Patient } from '../../triage/types.ts'
 
-const PIN_COLOR: Record<Category, string> = {
-  RED: '#dc2626',
-  YELLOW: '#eab308',
-  GREEN: '#16a34a',
-  BLACK: '#475569',
+const PIN_COLORS: Record<Category, string> = {
+  RED: 'var(--color-t-red)',
+  YELLOW: 'var(--color-t-yellow)',
+  GREEN: 'var(--color-t-green)',
+  BLACK: 'var(--color-t-black)',
 }
 
-/**
- * The newest tag pulses — the "board lights up" moment. Derived purely from the
- * data (no `Date.now()` during render) so the component stays idempotent.
- */
-function newestTagAt(patients: Patient[]): number {
-  return patients.reduce((latest, patient) => Math.max(latest, patient.createdAtClient), 0)
+function getSvgPath(category: Category): string {
+  switch (category) {
+    case 'RED':
+      return '<path d="M12 2 23 21H1z" fill="currentColor" stroke="#000" stroke-width="1.2"/>'
+    case 'YELLOW':
+      return '<path d="M12 1 23 12 12 23 1 12z" fill="currentColor" stroke="#000" stroke-width="1.2"/>'
+    case 'GREEN':
+      return '<circle cx="12" cy="12" r="10.5" fill="currentColor" stroke="#000" stroke-width="1.2"/>'
+    case 'BLACK':
+      return '<path d="M4 7 7 4l5 5 5-5 3 3-5 5 5 5-3 3-5-5-5 5-3-3 5-5z" fill="currentColor" stroke="#000" stroke-width="1.2"/>'
+  }
+}
+
+function createPinIcon(category: Category, isNew: boolean): L.DivIcon {
+  const color = PIN_COLORS[category]
+  const path = getSvgPath(category)
+  const ringHtml = isNew
+    ? '<span class="pin-ring ring" style="position:absolute;width:44px;height:44px;top:-9px;left:-9px;border:3px solid #fff;border-radius:50%;pointer-events:none;"></span>'
+    : ''
+
+  return L.divIcon({
+    className: 'calm-pin-container',
+    html: `
+      <div style="position:relative;width:26px;height:26px;">
+        ${ringHtml}
+        <svg viewBox="0 0 24 24" style="width:26px;height:26px;color:${color};display:block;" aria-hidden="true">
+          ${path}
+        </svg>
+      </div>
+    `,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  })
 }
 
 function FitToPatients({ patients }: { patients: Patient[] }) {
@@ -36,74 +65,103 @@ function FitToPatients({ patients }: { patients: Patient[] }) {
   return null
 }
 
-/** Phase 6: Leaflet map with category-colored pins; newest pins pulse. */
+interface PatientMarkerProps {
+  patient: Patient
+  icon: L.DivIcon
+}
+
+function PatientMarker({ patient, icon }: PatientMarkerProps) {
+  const markerRef = useRef<L.Marker>(null)
+  const label = `${patient.tagNumber} · ${STRINGS.categories[patient.category]}`
+
+  // Leaflet builds the marker element itself, so name it after every render.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      markerRef.current?.getElement()?.setAttribute('aria-label', label)
+    })
+    return () => cancelAnimationFrame(frame)
+  })
+
+  return (
+    <Marker
+      ref={markerRef}
+      position={[patient.location.lat, patient.location.lng]}
+      icon={icon}
+    >
+      <Tooltip direction="top" offset={[0, -10]}>
+        {label}
+      </Tooltip>
+      <Popup>
+        <div className="space-y-1 text-text">
+          <div className="mono text-[14px] font-bold">{patient.tagNumber}</div>
+          <div className="text-[13px] font-semibold">
+            {STRINGS.categories[patient.category]} · {CATEGORY_LABEL[patient.category]}
+          </div>
+          <div className="text-[13px] text-muted">
+            {patient.rulesReasonPath.at(-1) ?? STRINGS.tagFlow.noPath}
+          </div>
+          <div className="text-[13px] text-muted">
+            {patient.status === 'TRANSPORTED'
+              ? STRINGS.command.statusTransported
+              : STRINGS.command.statusOnScene}{' '}
+            · {STRINGS.routes.readBy[patient.route]}
+          </div>
+          {patient.status === 'ON_SCENE' && (
+            <button
+              type="button"
+              onClick={() => markTransported(patient.id)}
+              className="mt-1 h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
+            >
+              {STRINGS.command.transportAction}
+            </button>
+          )}
+        </div>
+      </Popup>
+    </Marker>
+  )
+}
+
 export default function IncidentMap() {
   const incident = getIncident()
   const patients = usePatients()
-  const newestAt = newestTagAt(patients)
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 2000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   return (
     <section
       aria-label="Incident map"
-      className="relative h-80 overflow-hidden rounded-xl bg-slate-900 ring-1 ring-slate-700 lg:h-[28rem]"
+      className="relative h-full min-h-[380px] w-full overflow-hidden bg-bg"
     >
       <MapContainer
         center={[incident.center.lat, incident.center.lng]}
         zoom={15}
         scrollWheelZoom
-        className="h-full w-full"
+        className="h-full w-full min-h-[380px]"
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maxZoom={19}
         />
 
         <FitToPatients patients={patients} />
 
-        {patients.map((patient) => {
-          const isNewest = patient.createdAtClient === newestAt
-          return (
-            <CircleMarker
-              key={patient.id}
-              center={[patient.location.lat, patient.location.lng]}
-              radius={isNewest ? 11 : 8}
-              pathOptions={{
-                color: '#0f172a',
-                weight: 2,
-                fillColor: PIN_COLOR[patient.category],
-                fillOpacity: patient.status === 'TRANSPORTED' ? 0.35 : 0.95,
-                className: isNewest ? 'pin-pulse' : undefined,
-              }}
-            >
-              <Popup>
-                <div className="space-y-1 text-slate-900">
-                  <div className="font-mono text-sm font-bold">{patient.tagNumber}</div>
-                  <div className="text-xs font-semibold">
-                    {patient.category} · {CATEGORY_LABEL[patient.category]}
-                  </div>
-                  <div className="text-xs">{patient.rulesReasonPath.at(-1) ?? 'No reason recorded'}</div>
-                  <div className="text-xs text-slate-600">
-                    {patient.status === 'TRANSPORTED' ? 'Transported' : 'On scene'} · {patient.route}
-                  </div>
-                  {patient.status === 'ON_SCENE' && (
-                    <button
-                      type="button"
-                      onClick={() => markTransported(patient.id)}
-                      className="mt-1 rounded bg-sky-600 px-2 py-1 text-xs font-semibold text-white"
-                    >
-                      Mark transported
-                    </button>
-                  )}
-                </div>
-              </Popup>
-            </CircleMarker>
-          )
-        })}
+        {patients.map((patient) => (
+          <PatientMarker
+            key={patient.id}
+            patient={patient}
+            icon={createPinIcon(patient.category, now - patient.createdAtClient < 10000)}
+          />
+        ))}
       </MapContainer>
 
       {patients.length === 0 && (
-        <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[500] text-center text-xs text-slate-300">
-          No patients yet — tag one on the medic view and it appears here.
+        <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[500] text-center text-[14px] text-muted">
+          {STRINGS.command.mapEmpty}
         </p>
       )}
     </section>

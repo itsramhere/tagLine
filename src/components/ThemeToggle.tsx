@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { STRINGS } from '../strings.ts'
 import { applyTheme, getInitialTheme, type Theme } from '../styles/theme.ts'
 
+/** A text cell in the top bar: "Day" / "Night". Medic screens only. */
 export default function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
 
@@ -24,7 +25,7 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="cursor-pointer rounded px-2.5 py-1 text-sm font-semibold text-muted hover:text-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+      className="flex cursor-pointer items-center border-l border-line px-[18px] text-[15px] text-text hover:bg-raise"
       aria-label={theme === 'night' ? STRINGS.theme.switchToDay : STRINGS.theme.switchToNight}
     >
       {theme === 'night' ? STRINGS.theme.day : STRINGS.theme.night}

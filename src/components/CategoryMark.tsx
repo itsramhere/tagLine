@@ -1,5 +1,6 @@
 import type { Category } from '../triage/types.ts'
 import { STRINGS } from '../strings.ts'
+import { CategoryShape } from './icons.tsx'
 
 export interface CategoryMarkProps {
   category: Category
@@ -16,27 +17,11 @@ const COLOR_CLASSES: Record<Category, string> = {
   BLACK: 'text-t-black',
 }
 
-function CategoryIcon({ category, size }: { category: Category; size: 'sm' | 'md' | 'xl' }) {
-  const sizeClasses =
-    size === 'xl' ? 'w-12 h-12 shrink-0' : size === 'md' ? 'w-[26px] h-[26px] shrink-0' : 'w-4 h-4 shrink-0'
-
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={`${sizeClasses} fill-current`}
-      aria-hidden="true"
-      focusable="false"
-    >
-      {category === 'RED' && <path d="M12 2 23 21H1z" />}
-      {category === 'YELLOW' && <path d="M12 1 23 12 12 23 1 12z" />}
-      {category === 'GREEN' && <circle cx="12" cy="12" r="10.5" />}
-      {category === 'BLACK' && (
-        <path d="M4 7 7 4l5 5 5-5 3 3-5 5 5 5-3 3-5-5-5 5-3-3 5-5z" />
-      )}
-    </svg>
-  )
-}
-
+/**
+ * Shape + word, always. The shape carries the category when colour is lost
+ * (colour-blindness, forced colours, a printed screenshot); the word carries it
+ * for a screen reader.
+ */
 export default function CategoryMark({
   category,
   size = 'sm',
@@ -44,45 +29,49 @@ export default function CategoryMark({
   showPriority = false,
   className = '',
 }: CategoryMarkProps) {
-  const colorClass = COLOR_CLASSES[category]
   const word = STRINGS.categories[category]
-  const colorName = STRINGS.categoryColors[category]
-  const priority = STRINGS.priorities[category]
+  const colorClass = COLOR_CLASSES[category]
 
   if (size === 'xl') {
     return (
-      <div data-category-mark className={`flex flex-col gap-1 ${className}`}>
-        <div className={`flex items-center gap-3.5 ${colorClass}`}>
-          <CategoryIcon category={category} size="xl" />
+      <div data-category-mark className={`flex flex-col gap-2 ${colorClass} ${className}`}>
+        <div className="flex items-center gap-4">
+          <CategoryShape category={category} className="h-[72px] w-[72px] shrink-0" />
           {showWord ? (
-            <span className="text-5xl font-bold tracking-tight leading-none">{word}</span>
+            <span className="text-[72px] font-extrabold leading-none tracking-[-0.03em]">
+              {word}
+            </span>
           ) : (
             <span className="sr-only">{word}</span>
           )}
         </div>
         {showPriority && (
-          <div className="text-base text-text font-normal pt-1">
-            {STRINGS.categoryPriority(colorName, priority)}
+          <div className="text-[18px] font-normal text-text">
+            {STRINGS.categoryPriority(STRINGS.categoryColors[category], STRINGS.priorities[category])}
           </div>
         )}
       </div>
     )
   }
 
+  const shapeClass = size === 'md' ? 'h-[26px] w-[26px]' : 'h-[1em] w-[1em]'
+
   return (
     <span
       data-category-mark
-      className={`inline-flex items-center gap-1.5 ${colorClass} ${className}`}
+      className={`inline-flex items-center gap-2 ${colorClass} ${className}`}
     >
-      <CategoryIcon category={category} size={size} />
+      <CategoryShape category={category} className={`${shapeClass} shrink-0`} />
       {showWord ? (
-        <span className="text-sm font-semibold tracking-tight">{word}</span>
+        <span className={size === 'md' ? 'text-[17px] font-semibold' : 'text-[16px] font-semibold'}>
+          {word}
+        </span>
       ) : (
         <span className="sr-only">{word}</span>
       )}
       {showPriority && (
-        <span className="text-xs text-muted font-normal ml-1">
-          {priority}
+        <span className="ml-1 text-[13px] font-normal text-muted">
+          {STRINGS.priorities[category]}
         </span>
       )}
     </span>

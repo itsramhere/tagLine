@@ -1,15 +1,19 @@
+import BigButton from './BigButton.tsx'
 import { STRINGS } from '../strings.ts'
 
 export interface YesNoQuestionProps {
   question: string
   onAnswer: (answer: boolean) => void
   onReadAloud?: () => void
+  /** e.g. "Your note didn't say. 1 question." */
+  eyebrow?: string
 }
 
 export default function YesNoQuestion({
   question,
   onAnswer,
   onReadAloud,
+  eyebrow,
 }: YesNoQuestionProps) {
   const handleReadAloud = () => {
     if (onReadAloud) {
@@ -24,35 +28,29 @@ export default function YesNoQuestion({
   }
 
   return (
-    <div className="flex flex-col gap-5 py-4">
-      <div className="flex items-start justify-between gap-4">
-        <h2 className="text-[22px] font-semibold text-text leading-snug">
-          {question}
-        </h2>
+    <div className="flex flex-col">
+      {eyebrow && <div className="mb-2.5 text-[15px] text-muted">{eyebrow}</div>}
+
+      <h2 className="mb-7 max-w-[640px] text-[34px] font-bold leading-[1.2] tracking-[-0.015em] text-text">
+        {question}
+      </h2>
+
+      <div className="grid max-w-[460px] grid-cols-2 gap-3">
+        <BigButton variant="ghost" tall kbd="N" onClick={() => onAnswer(false)}>
+          {STRINGS.yesNo.no}
+        </BigButton>
+        <BigButton variant="ghost" tall kbd="Y" onClick={() => onAnswer(true)}>
+          {STRINGS.yesNo.yes}
+        </BigButton>
+      </div>
+
+      <div className="mt-[18px]">
         <button
           type="button"
           onClick={handleReadAloud}
-          className="shrink-0 text-sm font-medium text-muted hover:text-text cursor-pointer underline underline-offset-4 py-1"
-          aria-label={STRINGS.tagFlow.readAloud}
+          className="cursor-pointer text-[16px] text-text underline underline-offset-[3px] hover:text-muted"
         >
           {STRINGS.tagFlow.readAloud}
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <button
-          type="button"
-          onClick={() => onAnswer(true)}
-          className="min-h-[72px] rounded-[--radius-btn] border border-line bg-surface-2 text-text text-xl font-bold flex items-center justify-center hover:bg-surface active:opacity-80 transition-colors cursor-pointer select-none focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus"
-        >
-          {STRINGS.yesNo.yes}
-        </button>
-        <button
-          type="button"
-          onClick={() => onAnswer(false)}
-          className="min-h-[72px] rounded-[--radius-btn] border border-line bg-surface-2 text-text text-xl font-bold flex items-center justify-center hover:bg-surface active:opacity-80 transition-colors cursor-pointer select-none focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus"
-        >
-          {STRINGS.yesNo.no}
         </button>
       </div>
     </div>

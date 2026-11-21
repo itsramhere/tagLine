@@ -1,34 +1,83 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 
 export interface BigButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'ghost'
+  /** Keyboard shortcut shown at the end of the label, e.g. "Ctrl+Enter". */
+  kbd?: string
+  /** 72px tall, for the yes/no pair. */
+  tall?: boolean
+  fullWidth?: boolean
   children: React.ReactNode
 }
 
+export interface LinkButtonProps {
+  to: string
+  variant?: 'primary' | 'ghost'
+  kbd?: string
+  children: React.ReactNode
+}
+
+/** The same button, as a link, for navigation that should be openable in a new tab. */
+export function LinkButton({ to, variant = 'ghost', kbd, children }: LinkButtonProps) {
+  const variantClasses =
+    variant === 'primary'
+      ? 'border-text bg-text text-bg hover:opacity-90'
+      : 'border-line2 bg-transparent text-text hover:bg-raise'
+
+  return (
+    <Link
+      to={to}
+      className={`inline-flex h-[52px] items-center justify-center gap-2.5 border px-[26px] text-[17px] font-bold select-none ${variantClasses}`}
+    >
+      <span>{children}</span>
+      {kbd && (
+        <span aria-hidden="true" className="font-mono text-[13px] font-medium opacity-65">
+          {kbd}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+/**
+ * The one button. Square, 1px rule, 17px bold. Primary is the only filled
+ * block in the app: light fill, dark text.
+ */
 export default function BigButton({
   variant = 'primary',
+  kbd,
+  tall = false,
+  fullWidth = false,
   className = '',
   children,
   disabled,
   type = 'button',
   ...props
 }: BigButtonProps) {
-  const baseClasses =
-    'w-full min-h-[60px] px-6 py-4 rounded-[--radius-btn] text-[18px] font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus disabled:opacity-50 disabled:cursor-not-allowed select-none'
-
+  const base =
+    'inline-flex items-center justify-center gap-2.5 border font-bold cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-45'
+  const size = tall
+    ? 'h-[72px] px-6 text-[22px] justify-between'
+    : 'h-[52px] px-[26px] text-[17px]'
   const variantClasses =
     variant === 'primary'
-      ? 'bg-text text-bg hover:opacity-90 active:opacity-80 border-0'
-      : 'bg-transparent text-text border border-line hover:bg-surface active:bg-surface-2'
+      ? 'border-text bg-text text-bg hover:opacity-90'
+      : 'border-line2 bg-transparent text-text hover:bg-raise'
 
   return (
     <button
       type={type}
       disabled={disabled}
-      className={`${baseClasses} ${variantClasses} ${className}`}
+      className={`${base} ${size} ${variantClasses} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
     >
-      {children}
+      <span>{children}</span>
+      {kbd && (
+        <span aria-hidden="true" className="font-mono text-[13px] font-medium opacity-65">
+          {kbd}
+        </span>
+      )}
     </button>
   )
 }
