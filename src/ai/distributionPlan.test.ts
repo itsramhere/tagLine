@@ -1,8 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { HOSPITALS } from '../data/hospitals.ts'
 import { EMPTY_INPUTS, type Patient } from '../triage/types.ts'
 import {
-  CloudPlanningUnavailableError,
   DISTRIBUTION_PLAN_SCHEMA,
   DISTRIBUTION_PLAN_SYSTEM_PROMPT,
   buildDistributionPlanPrompt,
@@ -11,6 +10,14 @@ import {
   parseDistributionPlan,
   transportablePatients,
 } from './distributionPlan.ts'
+
+const mockReply = vi.hoisted(() => ({ text: '' }))
+vi.mock('./models.ts', () => ({
+  getCloudModel: vi.fn(async () => ({
+    generateContent: async () => ({ response: { text: () => mockReply.text } }),
+  })),
+}))
+
 
 const CENTER = { lat: 37.7749, lng: -122.4194 }
 
@@ -233,9 +240,10 @@ describe('parseDistributionPlan', () => {
 })
 
 describe('generateDistributionPlan', () => {
-  it('is honest that the cloud call is not wired yet', async () => {
-    await expect(generateDistributionPlan([], HOSPITALS, CENTER)).rejects.toBeInstanceOf(
-      CloudPlanningUnavailableError,
-    )
+  it('calls the cloud model and parses its JSON', async () => {
+    mockReply.text = JSON.stringify({ summary: 'ok', assignments: [] })
+    const plan = await generateDistributionPlan([], HOSPITALS, CENTER)
+    expect(plan.summary).toBe('ok')
+    expect(plan.assignments).toEqual([])
   })
 })

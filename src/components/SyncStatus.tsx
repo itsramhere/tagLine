@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { subscribePending } from '../data/localStore.ts'
 import { useOnline } from '../hooks/useOnline.ts'
 
 /**
@@ -6,8 +8,12 @@ import { useOnline } from '../hooks/useOnline.ts'
  * The dot is decorative; the word carries the meaning, and the whole thing is a
  * polite live region so the transition is announced.
  */
-export default function SyncStatus({ pending = 0 }: { pending?: number }) {
+export default function SyncStatus({ pending: pendingProp }: { pending?: number }) {
   const online = useOnline()
+  // Default: tags Firestore has not acknowledged yet (hasPendingWrites).
+  const [queued, setQueued] = useState(0)
+  useEffect(() => subscribePending(setQueued), [])
+  const pending = pendingProp ?? queued
 
   return (
     <div className="flex items-center gap-2 text-sm" role="status" aria-live="polite">

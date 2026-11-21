@@ -1,4 +1,9 @@
-import { getOnDeviceSession } from './capability.ts'
+import {
+  getCloudModel,
+  getHybridJsonModel,
+  HYBRID_CLOUD_MODEL_ID,
+  routeFromInferenceSource,
+} from './models.ts'
 import { CHILD_AGE_CUTOFF_YEARS } from '../triage/triage.ts'
 import {
   EMPTY_INPUTS,
@@ -203,17 +208,40 @@ export function parseExtraction(raw: string): ExtractionResult {
   }
 }
 
+export interface ExtractionCall {
+  result: ExtractionResult
+  route: 'ON_DEVICE' | 'CLOUD'
+}
+
 /**
- * Run the extraction on the on-device model.
+ * Run the extraction through Firebase AI Logic hybrid inference
+ * (`InferenceMode.PREFER_ON_DEVICE`): Gemini Nano in Chrome when it is ready,
+ * otherwise the cloud model. `response.inferenceSource` says which one ran.
  *
- * Throws when the model is not ready or the call fails; `router.ts` turns that
- * into a RULES_ONLY downgrade. Tagging must never block on AI.
+ * Throws when neither path works (offline with no on-device model, quota,
+ * etc.); `router.ts` turns that into a RULES_ONLY downgrade. Tagging must
+ * never block on AI.
  */
-export async function extractInputs(note: string): Promise<ExtractionResult> {
-  const session = await getOnDeviceSession(EXTRACTION_SYSTEM_PROMPT)
-  const raw = await session.prompt(buildExtractionPrompt(note), {
-    responseConstraint: EXTRACTION_SCHEMA,
-    omitResponseConstraintInput: true,
-  })
-  return parseExtraction(raw)
+export async function extractInputs(
+  note: string,
+  options: { cloudOnly?: boolean } = {},
+): Promise<ExtractionCall> {
+  // `ondevice_enabled = false` in Remote Config is a kill switch: same prompt
+  // and schema, but ONLY_IN_CLOUD.
+  const model = options.cloudOnly
+    ? await getCloudModel({
+        model: HYBRID_CLOUD_MODEL_ID,
+        systemPrompt: EXTRACTION_SYSTEM_PROMPT,
+        jsonSchema: EXTRACTION_SCHEMA,
+      })
+    : await getHybridJsonModel({
+        key: 'extractInputs',
+        systemPrompt: EXTRACTION_SYSTEM_PROMPT,
+        jsonSchema: EXTRACTION_SCHEMA,
+      })
+  const { response } = await model.generateContent(buildExtractionPrompt(note))
+  return {
+    result: parseExtraction(response.text()),
+    route: routeFromInferenceSource(response.inferenceSource),
+  }
 }

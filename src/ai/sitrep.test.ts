@@ -1,7 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DEMO_INCIDENT } from '../data/incidents.ts'
 import { EMPTY_INPUTS, type Patient } from '../triage/types.ts'
-import { CloudPlanningUnavailableError } from './distributionPlan.ts'
 import {
   SITREP_SYSTEM_PROMPT,
   buildSitrepPrompt,
@@ -9,6 +8,14 @@ import {
   parseSitrep,
   sitrepFacts,
 } from './sitrep.ts'
+
+const mockReply = vi.hoisted(() => ({ text: '' }))
+vi.mock('./models.ts', () => ({
+  getCloudModel: vi.fn(async () => ({
+    generateContent: async () => ({ response: { text: () => mockReply.text } }),
+  })),
+}))
+
 
 const NOW = 1_700_000_000_000
 
@@ -138,9 +145,8 @@ describe('parseSitrep', () => {
 })
 
 describe('generateSitrep', () => {
-  it('is honest that the cloud call is not wired yet', async () => {
-    await expect(generateSitrep(sitrepFacts([], DEMO_INCIDENT, NOW))).rejects.toBeInstanceOf(
-      CloudPlanningUnavailableError,
-    )
+  it('calls the cloud model and returns its prose', async () => {
+    mockReply.text = '  SITREP: all good  '
+    await expect(generateSitrep(sitrepFacts([], DEMO_INCIDENT, NOW))).resolves.toBe('SITREP: all good')
   })
 })

@@ -1,7 +1,7 @@
 import { getOnDeviceAvailability } from './capability.ts'
 import { extractInputs, type ExtractionResult } from './extractInputs.ts'
 import type { AiCallResult } from './models.ts'
-import { REMOTE_CONFIG_DEFAULTS } from '../firebase/remoteConfig.ts'
+import { getConfig } from '../firebase/remoteConfig.ts'
 import { EMPTY_INPUTS, type InferenceRoute } from '../triage/types.ts'
 
 /**
@@ -70,7 +70,7 @@ export async function routeExtraction(note: string): Promise<AiCallResult<Extrac
   const route = decideRoute({
     online,
     onDeviceAvailable,
-    onDeviceEnabled: REMOTE_CONFIG_DEFAULTS.ondevice_enabled,
+    onDeviceEnabled: getConfig().ondevice_enabled,
   })
 
   if (route === 'RULES_ONLY') {
@@ -78,21 +78,16 @@ export async function routeExtraction(note: string): Promise<AiCallResult<Extrac
     return { result: EMPTY_EXTRACTION, route, latencyMs: 0 }
   }
 
-  if (route === 'CLOUD') {
-    // Phase 3 moves this call into the Firebase hybrid SDK
-    // (`inferenceMode: PREFER_ON_DEVICE`). Until then the only wired backend is
-    // the on-device Prompt API, so a browser without Nano degrades to rules
-    // rather than pretending a cloud call happened.
-    recordRoute({ task: 'extractInputs', route: 'RULES_ONLY', latencyMs: 0, at: Date.now() })
-    return { result: EMPTY_EXTRACTION, route: 'RULES_ONLY', latencyMs: 0 }
-  }
-
   try {
-    const result = await extractInputs(note)
+    // The SDK reports where inference actually ran (`inferenceSource`), which
+    // beats our prediction: e.g. PREFER_ON_DEVICE silently uses the cloud while
+    // the Nano download is still in progress.
+    const call = await extractInputs(note, { cloudOnly: !getConfig().ondevice_enabled })
     const latencyMs = Math.round(now() - started)
-    recordRoute({ task: 'extractInputs', route, latencyMs, at: Date.now() })
-    return { result, route, latencyMs }
-  } catch {
+    recordRoute({ task: 'extractInputs', route: call.route, latencyMs, at: Date.now() })
+    return { result: call.result, route: call.route, latencyMs }
+  } catch (error) {
+    console.warn('[tagline] extraction failed, falling back to rules', error)
     const latencyMs = Math.round(now() - started)
     recordRoute({ task: 'extractInputs', route: 'RULES_ONLY', latencyMs, at: Date.now() })
     return { result: EMPTY_EXTRACTION, route: 'RULES_ONLY', latencyMs }

@@ -1,13 +1,13 @@
 import type { Hospital } from '../data/hospitals.ts'
 import type { Category, Patient } from '../triage/types.ts'
+import { getConfig } from '../firebase/remoteConfig.ts'
+import { getCloudModel } from './models.ts'
 
 /**
  * Phase 7: cloud transport planning.
  *
- * The prompt and the response contract are built and tested here; the actual
- * call is `inferenceMode: ONLY_IN_CLOUD` through Firebase AI Logic, which lands
- * with the rest of the Firebase wiring. Until then `generateDistributionPlan`
- * throws a typed error and `PlanPanel` shows a placeholder.
+ * The prompt and the response contract are built and tested here; the call is
+ * `InferenceMode.ONLY_IN_CLOUD` through Firebase AI Logic.
  *
  * Why cloud: this is the heavy, whole-incident reasoning task. It needs every
  * casualty plus every hospital, which is far past the on-device context budget.
@@ -60,13 +60,6 @@ export interface DistributionPlan {
 }
 
 /** Thrown until the cloud call is wired in Phase 3. */
-export class CloudPlanningUnavailableError extends Error {
-  constructor(task: 'distributionPlan' | 'sitrep') {
-    super(`${task} needs the cloud model, which is not wired up yet (Phase 3).`)
-    this.name = 'CloudPlanningUnavailableError'
-  }
-}
-
 /** Great-circle distance in km — used to rank hospitals by proximity. */
 export function distanceKm(
   a: { lat: number; lng: number },
@@ -193,16 +186,21 @@ export function parseDistributionPlan(
 }
 
 /**
- * Phase 7: the cloud call itself.
- *
- * Phase 3 replaces the throw with a `getGenerativeModel({ model, inferenceMode:
- * ONLY_IN_CLOUD })` call using `DISTRIBUTION_PLAN_SYSTEM_PROMPT`,
- * `buildDistributionPlanPrompt` and `DISTRIBUTION_PLAN_SCHEMA`.
+ * The cloud call: Firebase AI Logic, `InferenceMode.ONLY_IN_CLOUD`, model from
+ * Remote Config (`cloud_model`), JSON constrained by `DISTRIBUTION_PLAN_SCHEMA`.
  */
 export async function generateDistributionPlan(
-  _patients: readonly Patient[],
-  _hospitals: readonly Hospital[],
-  _center: { lat: number; lng: number },
+  patients: readonly Patient[],
+  hospitals: readonly Hospital[],
+  center: { lat: number; lng: number },
 ): Promise<DistributionPlan> {
-  throw new CloudPlanningUnavailableError('distributionPlan')
+  const model = await getCloudModel({
+    model: getConfig().cloud_model,
+    systemPrompt: DISTRIBUTION_PLAN_SYSTEM_PROMPT,
+    jsonSchema: DISTRIBUTION_PLAN_SCHEMA,
+  })
+  const { response } = await model.generateContent(
+    buildDistributionPlanPrompt(patients, hospitals, center),
+  )
+  return parseDistributionPlan(response.text(), patients, hospitals)
 }

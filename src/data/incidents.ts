@@ -1,8 +1,10 @@
+import { getConfig } from '../firebase/remoteConfig.ts'
 import type { Incident } from '../triage/types.ts'
 
 /**
- * Phase 5 runs against a fixed demo incident so the medic flow works with no
- * Firebase project. Phase 3 replaces this with create/join by 6-character code.
+ * The demo runs one fixed incident (`incidents/demo-route-9` in Firestore).
+ * The protocol is read live from Remote Config (`triage_protocol`), so flipping
+ * it in the console changes how the next patient is triaged.
  */
 export const DEMO_INCIDENT: Incident = {
   id: 'demo-route-9',
@@ -15,5 +17,5 @@ export const DEMO_INCIDENT: Incident = {
 }
 
 export function getIncident(): Incident {
-  return DEMO_INCIDENT
+  return { ...DEMO_INCIDENT, protocol: getConfig().triage_protocol }
 }

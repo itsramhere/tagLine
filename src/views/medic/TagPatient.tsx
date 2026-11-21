@@ -4,7 +4,7 @@ import { crossCheck } from '../../ai/crossCheck.ts'
 import { routeExtraction } from '../../ai/router.ts'
 import SyncStatus from '../../components/SyncStatus.tsx'
 import { getIncident } from '../../data/incidents.ts'
-import { REMOTE_CONFIG_DEFAULTS } from '../../firebase/remoteConfig.ts'
+import { getConfig } from '../../firebase/remoteConfig.ts'
 import { getMedic } from '../../data/localStore.ts'
 import { addPatient, getPatient, retriagePatient } from '../../data/patients.ts'
 import { triage } from '../../triage/triage.ts'
@@ -104,7 +104,7 @@ export default function TagPatient() {
       const check = crossCheck({
         rulesCategory: result.category,
         aiCategory,
-        flagOnDisagreement: REMOTE_CONFIG_DEFAULTS.flag_on_disagreement,
+        flagOnDisagreement: getConfig().flag_on_disagreement,
       })
 
       if (existing) {

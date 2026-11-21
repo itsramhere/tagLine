@@ -1,12 +1,13 @@
 import type { Incident, Patient } from '../triage/types.ts'
 import { CATEGORY_LABEL, CATEGORY_ORDER } from '../triage/types.ts'
-import { CloudPlanningUnavailableError } from './distributionPlan.ts'
+import { getConfig } from '../firebase/remoteConfig.ts'
+import { getCloudModel } from './models.ts'
 
 /**
  * Phase 7: ONLY_IN_CLOUD situation report.
  *
- * Same shape as the transport plan: the prompt and the response contract are
- * built and tested now, the cloud call lands with the Firebase wiring.
+ * Same shape as the transport plan: prompt + contract here, the call is
+ * `InferenceMode.ONLY_IN_CLOUD` through Firebase AI Logic.
  */
 
 export const SITREP_SYSTEM_PROMPT = `You are the incident commander's scribe at a mass-casualty incident. Write a situation report.
@@ -101,12 +102,12 @@ export function parseSitrep(raw: string): string {
   return text
 }
 
-/**
- * Phase 7: the cloud call itself.
- *
- * Phase 3 replaces the throw with a `getGenerativeModel({ model, inferenceMode:
- * ONLY_IN_CLOUD })` call using `SITREP_SYSTEM_PROMPT` and `buildSitrepPrompt`.
- */
-export async function generateSitrep(_facts: SitrepFacts): Promise<string> {
-  throw new CloudPlanningUnavailableError('sitrep')
+/** The cloud call: Firebase AI Logic, `InferenceMode.ONLY_IN_CLOUD`, prose output. */
+export async function generateSitrep(facts: SitrepFacts): Promise<string> {
+  const model = await getCloudModel({
+    model: getConfig().cloud_model,
+    systemPrompt: SITREP_SYSTEM_PROMPT,
+  })
+  const { response } = await model.generateContent(buildSitrepPrompt(facts))
+  return parseSitrep(response.text())
 }

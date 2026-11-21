@@ -19,12 +19,16 @@ interface PlanState {
   placeholder: boolean
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 /**
  * Phase 7: cloud transport plan and SITREP.
  *
- * The prompts are real and built from live patient data; the cloud call is the
- * one piece still waiting on the Firebase AI Logic wiring, so the panel shows a
- * clearly-labelled placeholder instead of pretending a model answered.
+ * Firebase AI Logic, ONLY_IN_CLOUD. If the call fails (offline, quota), the
+ * panel shows a clearly-labelled fallback summary instead of pretending a model
+ * answered.
  */
 export default function PlanPanel() {
   const patients = usePatients()
@@ -52,13 +56,13 @@ export default function PlanPanel() {
             latencyMs: Math.round(performance.now() - started),
             placeholder: false,
           })
-        } catch {
+        } catch (error) {
           const movable = transportablePatients(patients)
           const freeBays = hospitals.reduce((total, hospital) => total + hospital.available, 0)
           setPlan({
             kind,
             prompt,
-            response: `Placeholder plan — ${movable.length} casualties to move across ${hospitals.length} hospitals with ${freeBays} free bays. The cloud model fills this in once Firebase AI Logic is wired.`,
+            response: `Fallback summary — ${movable.length} casualties to move across ${hospitals.length} hospitals with ${freeBays} free bays. Cloud call failed: ${errorMessage(error)}`,
             latencyMs: Math.round(performance.now() - started),
             placeholder: true,
           })
@@ -75,11 +79,11 @@ export default function PlanPanel() {
             latencyMs: Math.round(performance.now() - started),
             placeholder: false,
           })
-        } catch {
+        } catch (error) {
           setPlan({
             kind,
             prompt,
-            response: `Placeholder SITREP — ${facts.total} casualties, ${facts.onScene} on scene, ${facts.transported} transported, ${facts.needsReview} flagged for review. The cloud model writes the narrative once Firebase AI Logic is wired.`,
+            response: `Fallback summary — ${facts.total} casualties, ${facts.onScene} on scene, ${facts.transported} transported, ${facts.needsReview} flagged for review. Cloud call failed: ${errorMessage(error)}`,
             latencyMs: Math.round(performance.now() - started),
             placeholder: true,
           })

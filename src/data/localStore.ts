@@ -54,23 +54,71 @@ export function findPatient(id: string): Patient | undefined {
   return patients.find((patient) => patient.id === id)
 }
 
+/**
+ * Optional remote mirror (Firestore). Registered by `firebase/firestore.ts`
+ * once signed in; until then (and in unit tests) the store is local-only.
+ */
+export interface RemoteMirror {
+  insert(patient: Patient): void
+  patch(id: string, patch: Partial<Patient>): void
+  clear(ids: string[]): void
+}
+
+let remote: RemoteMirror | null = null
+
+export function setRemoteMirror(mirror: RemoteMirror | null): void {
+  remote = mirror
+}
+
 export function insertPatient(patient: Patient): void {
   patients = [...patients, patient]
   persist()
   emit()
+  remote?.insert(patient)
 }
 
 export function patchPatient(id: string, patch: Partial<Patient>): void {
   patients = patients.map((patient) => (patient.id === id ? { ...patient, ...patch } : patient))
   persist()
   emit()
+  remote?.patch(id, patch)
 }
 
-/** Wipe the local store (demo reset, and tests). */
+/** Wipe the store (demo reset, and tests). Also deletes remotely when mirrored. */
 export function clearPatients(): void {
+  const ids = patients.map((patient) => patient.id)
   patients = []
   persist()
   emit()
+  remote?.clear(ids)
+}
+
+/** Replace the whole list with the server's view (Firestore snapshot). Never echoes back. */
+export function applyRemotePatients(next: Patient[]): void {
+  patients = next
+  persist()
+  emit()
+}
+
+/** Patients written locally that Firestore has not yet acknowledged. */
+let pendingIds = new Set<string>()
+const pendingListeners = new Set<(count: number) => void>()
+
+export function setPendingIds(ids: Set<string>): void {
+  pendingIds = ids
+  for (const listener of pendingListeners) listener(pendingIds.size)
+}
+
+export function getPendingCount(): number {
+  return pendingIds.size
+}
+
+export function subscribePending(listener: (count: number) => void): () => void {
+  pendingListeners.add(listener)
+  listener(pendingIds.size)
+  return () => {
+    pendingListeners.delete(listener)
+  }
 }
 
 export function subscribePatients(listener: Listener): () => void {
@@ -105,7 +153,22 @@ export interface LocalMedic {
   displayName: string
 }
 
-/** Stable per-browser medic identity until anonymous auth lands in Phase 3. */
+/**
+ * Stable per-browser medic identity. Once anonymous auth succeeds,
+ * `setMedicUid` swaps the uid for the Firebase uid (persisted), so tags carry
+ * the real signed-in identity.
+ */
+export function setMedicUid(uid: string): void {
+  const medic = getMedic()
+  if (medic.uid === uid) return
+  const previous = medic.uid
+  storage()?.setItem(MEDIC_KEY, JSON.stringify({ ...medic, uid }))
+  // Re-own tags made before sign-in so "my tags" still lists them.
+  patients = patients.map((patient) => (patient.medicId === previous ? { ...patient, medicId: uid } : patient))
+  persist()
+  emit()
+}
+
 export function getMedic(): LocalMedic {
   const raw = storage()?.getItem(MEDIC_KEY)
   if (raw) {

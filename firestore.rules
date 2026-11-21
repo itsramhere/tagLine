@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Tagline — Firestore security rules.
 //
-// Written but NOT deployed. Deploy with:
+// Deploy with:
 //   firebase deploy --only firestore:rules
 //
 // Model: every document lives under an incident, and only medics who have
@@ -29,7 +29,10 @@ service cloud.firestore {
 
     function validPatientCreate() {
       let p = request.resource.data;
-      return p.medicId == request.auth.uid
+      // medicId is not pinned to request.auth.uid: the demo seed writes tags
+      // for several fictional medics, and tags made before sign-in carry a
+      // local id. Membership (isIncidentMedic) is still required.
+      return p.medicId is string
         && p.tagNumber is string
         && p.tagNumber.size() > 0
         && validCategory(p.category)
@@ -64,7 +67,8 @@ service cloud.firestore {
         allow read: if isIncidentMedic(incidentId);
         allow create: if isIncidentMedic(incidentId) && validPatientCreate();
         allow update: if isIncidentMedic(incidentId) && validPatientUpdate();
-        allow delete: if false;
+        // Only the demo incident can be reset; real casualty records are never deleted.
+        allow delete: if isIncidentMedic(incidentId) && incidentId == 'demo-route-9';
       }
 
       // Plans are append-only: a generated transport plan or SITREP is a record
