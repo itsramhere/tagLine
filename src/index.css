@@ -1,10 +1,46 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-triage-red: #dc2626;
-  --color-triage-yellow: #eab308;
-  --color-triage-green: #16a34a;
-  --color-triage-black: #1f2937;
+  /* surfaces (dark is the default) */
+  --color-bg:        #0F1216;
+  --color-surface:   #171B21;
+  --color-surface-2: #1D222A;
+  --color-line:      #2A3038;
+  --color-text:      #E8ECF0;  /* 15.8:1 on bg */
+  --color-muted:     #AAB3BD;  /* 8.6:1 on bg; use for secondary text only */
+  --color-warn:      #FFB14A;  /* offline / queued, the ONLY non-triage alert colour */
+  --color-focus:     #9CC3FF;
+
+  /* triage, used ONLY for categories */
+  --color-t-red:    #FF6B62;
+  --color-t-yellow: #F4B400;
+  --color-t-green:  #3CC47C;
+  --color-t-black:  #E8ECF0;  /* expectant on dark = light ✕ mark, with the word */
+
+  /* AI routes, used ONLY for route badges and the route bar */
+  --color-r-device: #B9A8FF;  /* text/icon; bar fill #7B5CFF */
+  --color-r-cloud:  #8FBBFF;  /* text/icon; bar fill #3D8BFF */
+  --color-r-rules:  #AAB3BD;  /* bar fill #8A929C */
+
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --radius-card: 12px;
+  --radius-btn: 14px;
+}
+
+[data-theme="day"] {
+  --color-bg:        #F7F8FA;
+  --color-surface:   #FFFFFF;
+  --color-surface-2: #EEF1F4;
+  --color-line:      #D3D9DF;
+  --color-text:      #0F1216;
+  --color-muted:     #4A535D;
+  --color-t-red:    #C8201A;
+  --color-t-yellow: #8A6500;
+  --color-t-green:  #167A43;
+  --color-t-black:  #0F1216;
+  --color-r-device: #5B3EE8;
+  --color-r-cloud:  #1F5FD1;
+  --color-warn:      #9A5200;
 }
 
 html,
@@ -14,39 +50,59 @@ body,
 }
 
 body {
-  @apply bg-slate-950 text-slate-100 antialiased;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Newest map pin: a short pulse so a syncing tag is impossible to miss. */
-@keyframes pin-pulse {
+.medic {
+  font-size: 18px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@keyframes pin-ring {
   0% {
-    stroke-width: 2;
-    stroke-opacity: 1;
-  }
-  50% {
-    stroke-width: 12;
-    stroke-opacity: 0.15;
+    transform: scale(0.8);
+    opacity: 1;
   }
   100% {
-    stroke-width: 2;
-    stroke-opacity: 1;
+    transform: scale(1.4);
+    opacity: 0;
   }
 }
 
-.pin-pulse {
-  animation: pin-pulse 1.6s ease-out 3;
+.pin-ring {
+  animation: pin-ring 1.5s ease-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pin-pulse {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .pin-ring {
+    animation: none !important;
+    transform: none;
+    opacity: 0.8;
   }
 }
 
-/* Phase 8: a visible focus ring everywhere, including on dark surfaces. */
-:focus-visible {
-  outline: 2px solid #38bdf8;
-  outline-offset: 2px;
+@media (forced-colors: active) {
+  [data-category-mark],
+  button,
+  .btn {
+    border: 2px solid CanvasText !important;
+  }
 }
 
 /* Leaflet's default controls are too small to hit with a gloved thumb. */

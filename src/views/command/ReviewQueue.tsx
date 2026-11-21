@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import CategoryChip from '../../components/CategoryChip.tsx'
+import CategoryMark from '../../components/CategoryMark.tsx'
 import { getMedic } from '../../data/localStore.ts'
 import { acceptReview, overrideCategory } from '../../data/patients.ts'
 import { usePatients } from '../../data/usePatients.ts'
@@ -38,7 +38,7 @@ export default function ReviewQueue() {
             <li key={patient.id} className="rounded-lg bg-slate-950/60 p-3 ring-1 ring-slate-800">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-sm text-slate-300">{patient.tagNumber}</span>
-                <CategoryChip category={patient.category} />
+                <CategoryMark category={patient.category} size="sm" />
               </div>
 
               <p className="mt-2 text-xs text-amber-300">

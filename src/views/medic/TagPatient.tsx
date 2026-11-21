@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { crossCheck } from '../../ai/crossCheck.ts'
 import { routeExtraction } from '../../ai/router.ts'
-import SyncStatus from '../../components/SyncStatus.tsx'
+import BigButton from '../../components/BigButton.tsx'
+import StatusBar from '../../components/StatusBar.tsx'
+import { useAnnounce } from '../../components/useAnnounce.ts'
 import { getIncident } from '../../data/incidents.ts'
-import { getConfig } from '../../firebase/remoteConfig.ts'
 import { getMedic } from '../../data/localStore.ts'
 import { addPatient, getPatient, retriagePatient } from '../../data/patients.ts'
+import { getConfig } from '../../firebase/remoteConfig.ts'
+import { STRINGS } from '../../strings.ts'
 import { triage } from '../../triage/triage.ts'
 import {
   EMPTY_INPUTS,
@@ -17,20 +20,23 @@ import {
   type TriageResult,
 } from '../../triage/types.ts'
 import QuestionCard from './QuestionCard.tsx'
-import ResultCard from './ResultCard.tsx'
 import { QUESTIONS } from './questions.ts'
+import ResultCard from './ResultCard.tsx'
 import { ageGroupFor, getLocation, mergeInputs, nextTagNumber } from './tagHelpers.ts'
 import { useSpeechRecognition } from './useSpeech.ts'
 
 type Step = 'describe' | 'questions' | 'result'
 
 /**
- * The 5-second tag: describe (or speak) → protocol questions → huge result card
- * → confirm. AI only fills inputs; the rules engine always decides.
+ * Medic tag flow: 3 steps
+ * Step 1: Describe (voice mic or text)
+ * Step 2: Missing inputs (one question at a time)
+ * Step 3: Result (CategoryMark, Why path, RouteBadge, actions)
  */
 export default function TagPatient() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const announce = useAnnounce()
   const incident = getIncident()
   const medic = getMedic()
 
@@ -38,6 +44,7 @@ export default function TagPatient() {
   const existing = retriageId ? getPatient(retriageId) : undefined
   const initialInputs = existing?.inputs ?? EMPTY_INPUTS
 
+  const [tagNumber] = useState(() => existing?.tagNumber ?? nextTagNumber(medic.shortId))
   const [inputs, setInputs] = useState<TriageInputs>(initialInputs)
   const [result, setResult] = useState<TriageResult>(() =>
     triage(initialInputs, incident.protocol),
@@ -48,9 +55,9 @@ export default function TagPatient() {
   })
   const [note, setNote] = useState(existing?.note ?? '')
   const [route, setRoute] = useState<InferenceRoute>(existing?.route ?? 'RULES_ONLY')
+  const [latencyMs, setLatencyMs] = useState<number | undefined>(undefined)
   const [aiCategory, setAiCategory] = useState<Category | null>(existing?.aiCategory ?? null)
   const [busy, setBusy] = useState(false)
-  const [photoName, setPhotoName] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
   const speech = useSpeechRecognition((text) => {
@@ -63,8 +70,10 @@ export default function TagPatient() {
   async function handleTriage() {
     setBusy(true)
     setToast(null)
+    const startTime = performance.now()
     try {
       const extraction = await routeExtraction(note)
+      setLatencyMs(Math.round(performance.now() - startTime))
       const merged = mergeInputs(inputs, extraction.result.inputs)
       setInputs(merged)
       setRoute(extraction.route)
@@ -89,7 +98,9 @@ export default function TagPatient() {
 
     const nextResult = triage(next, incident.protocol)
     setResult(nextResult)
-    if (nextResult.category) setStep('result')
+    if (nextResult.category) {
+      setStep('result')
+    }
   }
 
   async function handleConfirm() {
@@ -99,8 +110,6 @@ export default function TagPatient() {
       const location = await getLocation(incident.center)
       const at = Date.now()
 
-      // The rules engine owns the category. The AI's own reading only decides
-      // whether a human should look again before this tag leaves the scene.
       const check = crossCheck({
         rulesCategory: result.category,
         aiCategory,
@@ -119,7 +128,7 @@ export default function TagPatient() {
         })
       } else {
         addPatient({
-          tagNumber: nextTagNumber(medic.shortId),
+          tagNumber,
           category: result.category,
           rulesReasonPath: result.reasonPath,
           inputs,
@@ -137,140 +146,160 @@ export default function TagPatient() {
         })
       }
 
-      navigator.vibrate?.([40, 60, 40])
+      navigator.vibrate?.(80)
+      const categoryWord = STRINGS.categories[result.category]
+      const routeText = STRINGS.routeLabels[route] ?? route
+      announce(STRINGS.tagFlow.taggedAnnouncement(tagNumber, categoryWord, routeText))
+
       navigate('/medic')
     } finally {
       setBusy(false)
     }
   }
 
-  function startOver() {
-    setInputs(EMPTY_INPUTS)
-    setResult(triage(EMPTY_INPUTS, incident.protocol))
-    setNote('')
-    setPhotoName(null)
-    setRoute('RULES_ONLY')
-    setAiCategory(null)
-    setToast(null)
-    setStep('describe')
+  function handleChangeAnswers() {
+    setStep('questions')
   }
 
   return (
-    <main id="main" className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 py-6">
-      <header className="flex items-center justify-between">
-        <Link to="/medic" className="text-sm text-slate-400 hover:text-slate-200">
+    <div className="medic min-h-screen bg-bg text-text">
+      <StatusBar incidentName={incident.name}>
+        <Link
+          to="/medic"
+          className="text-sm font-semibold text-muted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus rounded"
+        >
           ← Medic
         </Link>
-        <SyncStatus />
-      </header>
+      </StatusBar>
 
-      <h1 className="text-2xl font-bold text-white">{existing ? 'Re-triage' : 'Tag patient'}</h1>
+      <main id="main" className="mx-auto w-full max-w-[480px] px-4 py-6 flex flex-col gap-5">
+        {step === 'describe' && (
+          <section className="flex flex-col gap-5">
+            <div className="text-[15px] text-muted">
+              {STRINGS.tagFlow.stepOf(1, 3)}
+            </div>
 
-      {step === 'describe' && (
-        <section className="flex flex-col gap-4">
-          <label className="text-sm font-semibold text-slate-300" htmlFor="note">
-            Describe the patient
-          </label>
-          <textarea
-            id="note"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            rows={4}
-            placeholder="e.g. adult male, not breathing until airway repositioned, then about 34 a minute"
-            className="w-full rounded-2xl bg-slate-900 p-4 text-base text-white ring-1 ring-slate-700 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
-          />
+            {/* Mic dictation button */}
+            <div className="flex flex-col items-center gap-2 pt-2 pb-1">
+              <button
+                type="button"
+                onClick={speech.listening ? speech.stop : speech.start}
+                disabled={!speech.supported}
+                aria-pressed={speech.listening}
+                aria-label={
+                  speech.listening ? STRINGS.tagFlow.stopDictation : STRINGS.tagFlow.startDictation
+                }
+                className={`w-24 h-24 rounded-full flex flex-col items-center justify-center transition-all cursor-pointer border-2 focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus ${
+                  speech.listening
+                    ? 'border-warn bg-warn/15 text-warn ring-4 ring-warn/30'
+                    : 'border-line bg-surface hover:border-focus text-text'
+                } disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                <svg viewBox="0 0 24 24" className="w-8 h-8 fill-current" aria-hidden="true">
+                  <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+                  <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+                </svg>
+              </button>
+              <span className="text-sm font-medium text-muted">
+                {speech.listening ? STRINGS.tagFlow.stopDictation : STRINGS.tagFlow.startDictation}
+              </span>
+            </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={speech.listening ? speech.stop : speech.start}
-              disabled={!speech.supported}
-              aria-pressed={speech.listening}
-              aria-label={speech.listening ? 'Stop dictating the note' : 'Dictate the note'}
-              className="rounded-xl bg-slate-800 py-4 text-base font-bold text-white ring-1 ring-slate-600 active:scale-95 disabled:opacity-40"
-            >
-              <span aria-hidden="true">{speech.listening ? '■' : '🎤'}</span>{' '}
-              {speech.listening ? 'Stop' : 'Speak'}
-            </button>
-
-            <label className="flex cursor-pointer items-center justify-center rounded-xl bg-slate-800 py-4 text-base font-bold text-white ring-1 ring-slate-600 active:scale-95">
-              <span aria-hidden="true">📷</span> Photo
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                aria-label="Attach a wound photo"
-                onChange={(event) => setPhotoName(event.target.files?.[0]?.name ?? null)}
+            {/* Note textarea */}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="patient-note" className="text-[16px] font-semibold text-text">
+                {STRINGS.tagFlow.describeLabel}
+              </label>
+              <textarea
+                id="patient-note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                rows={5}
+                placeholder={STRINGS.tagFlow.describePlaceholder}
+                className="w-full rounded-[--radius-card] bg-surface border border-line p-4 text-[18px] text-text placeholder:text-muted focus:border-focus focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus leading-relaxed resize-y"
               />
-            </label>
-          </div>
+            </div>
 
-          {photoName && (
-            <p className="text-xs text-slate-400" role="status">
-              Attached: {photoName}
-            </p>
-          )}
-          {speech.error && (
-            <p className="text-xs text-amber-400" role="alert">
-              {speech.error}
-            </p>
-          )}
+            {/* Two muted example notes */}
+            <div className="flex flex-col gap-2 text-[14px] text-muted">
+              <button
+                type="button"
+                onClick={() => setNote(STRINGS.tagFlow.example1)}
+                className="text-left hover:text-text cursor-pointer transition-colors italic leading-snug"
+              >
+                &ldquo;{STRINGS.tagFlow.example1}&rdquo;
+              </button>
+              <button
+                type="button"
+                onClick={() => setNote(STRINGS.tagFlow.example2)}
+                className="text-left hover:text-text cursor-pointer transition-colors italic leading-snug"
+              >
+                &ldquo;{STRINGS.tagFlow.example2}&rdquo;
+              </button>
+            </div>
 
-          <button
-            type="button"
-            onClick={handleTriage}
-            disabled={busy}
-            className="rounded-2xl bg-red-600 py-6 text-2xl font-black text-white active:scale-95 disabled:opacity-50"
-          >
-            {busy ? 'Working…' : 'Triage'}
-          </button>
+            {/* Triage BigButton */}
+            <div className="pt-2 flex flex-col gap-3">
+              <BigButton variant="primary" onClick={handleTriage} disabled={busy}>
+                {busy ? STRINGS.common.loading : STRINGS.tagFlow.triageButton}
+              </BigButton>
 
-          <p className="text-xs text-slate-500">
-            No AI? The protocol questions appear next — the rules engine still decides.
-          </p>
-        </section>
-      )}
+              <button
+                type="button"
+                onClick={() => setStep('questions')}
+                className="text-center text-[15px] font-medium text-muted hover:text-text underline underline-offset-4 cursor-pointer py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus rounded"
+              >
+                {STRINGS.tagFlow.skipQuestions}
+              </button>
+            </div>
+          </section>
+        )}
 
-      {step === 'questions' && (
-        <section className="flex flex-col gap-4">
-          {toast && (
-            <p
-              role="status"
-              aria-live="polite"
-              className="rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
-            >
-              {toast}
-            </p>
-          )}
+        {step === 'questions' && (
+          <section className="flex flex-col gap-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[15px] text-muted">{STRINGS.tagFlow.stepOf(2, 3)}</span>
+              <button
+                type="button"
+                onClick={() => setStep('describe')}
+                className="text-sm font-medium text-muted hover:text-text underline cursor-pointer"
+              >
+                Edit note
+              </button>
+            </div>
 
-          {question ? (
-            <QuestionCard question={question} onAnswer={answer} />
-          ) : (
-            <p className="text-sm text-slate-400">No question pending.</p>
-          )}
+            {toast && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-[--radius-card] bg-surface-2 border border-warn px-4 py-3 text-sm text-warn"
+              >
+                {toast}
+              </p>
+            )}
 
-          <p className="text-xs text-slate-500">
-            The rules engine asks only what it needs. Every answer is a protocol input.
-          </p>
-        </section>
-      )}
+            {question ? (
+              <QuestionCard question={question} onAnswer={answer} />
+            ) : (
+              <p className="text-sm text-muted">No question pending.</p>
+            )}
+          </section>
+        )}
 
-      {step === 'result' && result.category && (
-        <ResultCard
-          category={result.category}
-          reasonPath={result.reasonPath}
-          route={route}
-          confirmLabel={existing ? 'Save re-triage' : 'Confirm tag'}
-          onConfirm={handleConfirm}
-          onStartOver={startOver}
-          warning={
-            result.category && aiCategory && aiCategory !== result.category
-              ? `AI read ${aiCategory}, rules decided ${result.category}`
-              : null
-          }
-        />
-      )}
-    </main>
+        {step === 'result' && result.category && (
+          <ResultCard
+            tagNumber={tagNumber}
+            category={result.category}
+            reasonPath={result.reasonPath}
+            route={route}
+            latencyMs={latencyMs}
+            aiCategory={aiCategory}
+            onConfirm={handleConfirm}
+            onChangeAnswers={handleChangeAnswers}
+            busy={busy}
+          />
+        )}
+      </main>
+    </div>
   )
 }

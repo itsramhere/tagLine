@@ -38,3 +38,9 @@ TAGLINE_PLAN.md
 # Local tooling
 .autopilot/
 __pycache__/
+
+DEVPOST.md
+VIDEO_SCRIPT.md
+
+# Design and planning docs (local only)
+docs/

@@ -1,11 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { prepareOnDeviceModel } from '../../ai/capability.ts'
-import CategoryChip from '../../components/CategoryChip.tsx'
-import SyncStatus from '../../components/SyncStatus.tsx'
+import { getOnDeviceAvailability, prepareOnDeviceModel } from '../../ai/capability.ts'
+import BigButton from '../../components/BigButton.tsx'
+import Card from '../../components/Card.tsx'
+import CategoryMark from '../../components/CategoryMark.tsx'
+import StatusBar from '../../components/StatusBar.tsx'
+import ThemeToggle from '../../components/ThemeToggle.tsx'
 import { getIncident } from '../../data/incidents.ts'
 import { getMedic } from '../../data/localStore.ts'
 import { usePatients } from '../../data/usePatients.ts'
+import { STRINGS } from '../../strings.ts'
+import { CATEGORY_ORDER, type Category } from '../../triage/types.ts'
+
+type FilterCategory = 'ALL' | Category
+
+const FILTER_OPTIONS: { value: FilterCategory; label: string }[] = [
+  { value: 'ALL', label: STRINGS.medicHome.filterAll },
+  { value: 'RED', label: STRINGS.categories.RED },
+  { value: 'YELLOW', label: STRINGS.categories.YELLOW },
+  { value: 'GREEN', label: STRINGS.categories.GREEN },
+  { value: 'BLACK', label: STRINGS.categories.BLACK },
+]
+
+function formatRelativeTime(timestamp?: number): string {
+  if (!timestamp) return ''
+  const diffSec = Math.floor((Date.now() - timestamp) / 1000)
+  if (diffSec < 60) return STRINGS.command.syncedJustNow
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return STRINGS.command.syncedMinAgo(diffMin)
+  const diffHours = Math.floor(diffMin / 60)
+  return `${diffHours}h ago`
+}
 
 export default function MedicHome() {
   const incident = getIncident()
@@ -13,109 +38,179 @@ export default function MedicHome() {
   const patients = usePatients()
   const mine = patients.filter((patient) => patient.medicId === medic.uid)
 
-  const [aiStatus, setAiStatus] = useState<string | null>(null)
+  const [aiReady, setAiReady] = useState(false)
   const [preparing, setPreparing] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
+  const [filter, setFilter] = useState<FilterCategory>('ALL')
+
+  useEffect(() => {
+    void getOnDeviceAvailability().then((avail) => {
+      if (avail === 'available') {
+        setAiReady(true)
+      }
+    })
+  }, [])
 
   async function handlePrepare() {
     setPreparing(true)
     setProgress(null)
     try {
       const availability = await prepareOnDeviceModel(setProgress)
-      setAiStatus(
-        availability === 'available'
-          ? 'On-device AI ready — tagging works with no network.'
-          : availability === 'downloadable' || availability === 'downloading'
-            ? 'On-device model is still downloading. Keep this tab open and try again.'
-            : 'On-device AI unavailable — cloud or rules will be used.',
-      )
+      if (availability === 'available') {
+        setAiReady(true)
+      }
     } finally {
       setPreparing(false)
       setProgress(null)
     }
   }
 
+  // Filter and sort by priority: RED -> YELLOW -> GREEN -> BLACK, then newest first
+  const filtered = mine
+    .filter((patient) => filter === 'ALL' || patient.category === filter)
+    .sort((a, b) => {
+      const priorityDiff =
+        CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
+      if (priorityDiff !== 0) return priorityDiff
+      return (b.createdAtClient ?? 0) - (a.createdAtClient ?? 0)
+    })
+
   return (
-    <main id="main" className="mx-auto flex min-h-full max-w-md flex-col gap-6 px-5 py-6">
-      <header className="flex items-center justify-between">
-        <Link to="/" className="text-sm text-slate-400 hover:text-slate-200">
-          ← Tagline
-        </Link>
-        <SyncStatus />
-      </header>
+    <div className="medic min-h-screen bg-bg text-text pb-28">
+      <StatusBar incidentName={incident.name}>
+        <ThemeToggle />
+      </StatusBar>
 
-      <div>
-        <h1 className="text-2xl font-bold text-white">{incident.name}</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Incident {incident.code} · {medic.shortId}
-        </p>
-      </div>
-
-      <Link
-        to="/medic/tag"
-        className="rounded-2xl bg-red-600 py-8 text-center text-2xl font-black text-white active:scale-95"
-      >
-        + Tag patient
-      </Link>
-
-      <section className="rounded-2xl bg-slate-900 p-4 ring-1 ring-slate-700">
-        <button
-          type="button"
-          onClick={handlePrepare}
-          disabled={preparing}
-          className="w-full rounded-xl bg-slate-800 py-3 text-sm font-bold text-white ring-1 ring-slate-600 active:scale-95 disabled:opacity-50"
-        >
-          {preparing ? 'Checking…' : 'Prepare offline AI'}
-        </button>
-        {preparing && progress !== null && (
-          <div
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-700"
-            role="progressbar"
-            aria-label="On-device model download"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress * 100)}
-          >
-            <div
-              className="h-full rounded-full bg-sky-500 transition-[width] duration-300"
-              style={{ width: `${Math.round(progress * 100)}%` }}
-            />
-          </div>
-        )}
-        <p className="mt-2 text-xs text-slate-500" role="status">
-          {aiStatus ?? 'Downloads the on-device model so tagging works with no network.'}
-        </p>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-300">My patients ({mine.length})</h2>
-          <Link to="/medic/patients" className="text-sm font-semibold text-sky-400 hover:underline">
-            View all
-          </Link>
+      <main id="main" className="mx-auto w-full max-w-[480px] px-4 py-6 flex flex-col gap-6">
+        {/* Incident info */}
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold text-text tracking-tight">{incident.name}</h1>
+          <p className="text-sm text-muted">
+            Incident {incident.code} · Medic {medic.shortId}
+          </p>
         </div>
 
-        {mine.length === 0 ? (
-          <p className="rounded-xl bg-slate-900 p-4 text-sm text-slate-500 ring-1 ring-slate-700">
-            No patients tagged yet.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {mine
-              .slice(-3)
-              .reverse()
-              .map((patient) => (
-                <li
-                  key={patient.id}
-                  className="flex items-center justify-between rounded-xl bg-slate-900 p-3 ring-1 ring-slate-700"
+        {/* Prepare offline AI card */}
+        <Card title={STRINGS.medicHome.offlineAiTitle}>
+          {aiReady ? (
+            <div className="flex items-center gap-2 text-sm font-semibold text-t-green">
+              <span>{STRINGS.medicHome.offlineAiReady}</span>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted">
+                {STRINGS.medicHome.offlineAiDesc}
+              </p>
+              {preparing ? (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-xs text-muted">
+                    <span>
+                      {progress !== null
+                        ? STRINGS.medicHome.downloading(Math.round(progress * 100))
+                        : 'Preparing…'}
+                    </span>
+                    {progress !== null && <span>{Math.round(progress * 100)}%</span>}
+                  </div>
+                  <progress
+                    value={progress !== null ? Math.round(progress * 100) : undefined}
+                    max={100}
+                    aria-label={STRINGS.medicHome.offlineAiTitle}
+                    className="h-2 w-full overflow-hidden rounded-full bg-surface-2 accent-r-device"
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handlePrepare}
+                  className="w-full rounded-[--radius-btn] border border-line bg-surface-2 px-4 py-3 text-sm font-semibold text-text hover:bg-surface active:opacity-80 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                 >
-                  <span className="font-mono text-sm text-slate-300">{patient.tagNumber}</span>
-                  <CategoryChip category={patient.category} />
+                  {STRINGS.medicHome.prepareOfflineAi}
+                </button>
+              )}
+            </div>
+          )}
+        </Card>
+
+        {/* My patients section */}
+        <section className="flex flex-col gap-3" aria-labelledby="my-patients-heading">
+          <div className="flex items-center justify-between">
+            <h2 id="my-patients-heading" className="text-base font-semibold text-text">
+              {STRINGS.medicHome.myPatients} ({mine.length})
+            </h2>
+          </div>
+
+          {/* Segmented radio control filter */}
+          <fieldset
+            className="flex rounded-xl bg-surface-2 p-1 border border-line gap-1 overflow-x-auto text-xs font-semibold"
+            role="radiogroup"
+            aria-label="Filter patients by category"
+          >
+            <legend className="sr-only">Filter patients by category</legend>
+            {FILTER_OPTIONS.map((opt) => {
+              const checked = filter === opt.value
+              return (
+                <label
+                  key={opt.value}
+                  className={`flex-1 py-2 px-2 text-center rounded-lg cursor-pointer transition-colors whitespace-nowrap select-none ${
+                    checked
+                      ? 'bg-surface text-text font-bold shadow-sm'
+                      : 'text-muted hover:text-text'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="patient-category-filter"
+                    value={opt.value}
+                    checked={checked}
+                    onChange={() => setFilter(opt.value)}
+                    className="sr-only"
+                  />
+                  {opt.label}
+                </label>
+              )
+            })}
+          </fieldset>
+
+          {/* Patients list or empty state */}
+          {filtered.length === 0 ? (
+            <div className="rounded-[--radius-card] bg-surface border border-line p-6 text-center text-sm text-muted">
+              {STRINGS.medicHome.emptyPatients}
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {filtered.map((patient) => (
+                <li key={patient.id}>
+                  <Link
+                    to={`/medic/tag?retriage=${patient.id}`}
+                    className="min-h-[56px] flex items-center justify-between px-4 py-3 rounded-[--radius-card] bg-surface border border-line hover:border-focus transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <CategoryMark category={patient.category} size="sm" showWord />
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-sm font-semibold text-text">
+                        {patient.tagNumber}
+                      </span>
+                      <span className="text-xs text-muted">
+                        {formatRelativeTime(patient.createdAtClient)}
+                      </span>
+                    </div>
+                  </Link>
                 </li>
               ))}
-          </ul>
-        )}
-      </section>
-    </main>
+            </ul>
+          )}
+        </section>
+      </main>
+
+      {/* Fixed Tag patient BigButton */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-bg via-bg/95 to-transparent pointer-events-none">
+        <div className="mx-auto max-w-[480px] pointer-events-auto">
+          <Link to="/medic/tag" className="block focus-visible:outline-none">
+            <BigButton variant="primary">
+              + {STRINGS.medicHome.tagPatient}
+            </BigButton>
+          </Link>
+        </div>
+      </div>
+    </div>
   )
 }

@@ -1,92 +1,94 @@
+import Card from '../../components/Card.tsx'
+import CategoryMark from '../../components/CategoryMark.tsx'
 import RouteBadge from '../../components/RouteBadge.tsx'
-import { CATEGORY_LABEL, type Category, type InferenceRoute } from '../../triage/types.ts'
+import BigButton from '../../components/BigButton.tsx'
+import { STRINGS } from '../../strings.ts'
+import type { Category, InferenceRoute } from '../../triage/types.ts'
 
-const STYLES: Record<Category, { bg: string; text: string; icon: string }> = {
-  RED: { bg: 'bg-red-600', text: 'text-white', icon: '▲' },
-  YELLOW: { bg: 'bg-yellow-400', text: 'text-slate-950', icon: '◆' },
-  GREEN: { bg: 'bg-green-600', text: 'text-white', icon: '●' },
-  BLACK: { bg: 'bg-slate-800', text: 'text-slate-100', icon: '✕' },
-}
-
-interface Props {
+export interface ResultCardProps {
+  tagNumber: string
   category: Category
   reasonPath: string[]
   route: InferenceRoute
-  confirmLabel: string
+  latencyMs?: number
+  aiCategory?: Category | null
   onConfirm: () => void
-  onStartOver: () => void
-  /** Set when the AI's own reading disagreed with the rules engine. */
-  warning?: string | null
+  onChangeAnswers: () => void
+  busy?: boolean
 }
 
-/** The huge colored result card — the thing the medic reads at arm's length. */
 export default function ResultCard({
+  tagNumber,
   category,
   reasonPath,
   route,
-  confirmLabel,
+  latencyMs,
+  aiCategory,
   onConfirm,
-  onStartOver,
-  warning = null,
-}: Props) {
-  const style = STYLES[category]
+  onChangeAnswers,
+  busy = false,
+}: ResultCardProps) {
+  const showReviewWarning = aiCategory && aiCategory !== category
+  const aiCategoryWord = aiCategory ? STRINGS.categories[aiCategory] : ''
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        role="status"
-        aria-live="assertive"
-        aria-label={`Triage result: ${category}, ${CATEGORY_LABEL[category]}`}
-        className={`rounded-3xl p-6 ${style.bg} ${style.text}`}
-      >
-        <div className="flex items-center gap-4">
-          <span className="text-5xl leading-none" aria-hidden="true">
-            {style.icon}
-          </span>
-          <div>
-            <div className="text-5xl font-black leading-none tracking-tight">{category}</div>
-            <div className="mt-1 text-sm font-semibold opacity-80">{CATEGORY_LABEL[category]}</div>
+      {/* 1. Muted line */}
+      <div className="text-[15px] text-muted">
+        {STRINGS.tagFlow.tagStepOf(tagNumber, 3, 3)}
+      </div>
+
+      {/* 2. CategoryMark size="xl" with Priority line below */}
+      <div className="py-2">
+        <CategoryMark category={category} size="xl" showWord showPriority />
+      </div>
+
+      {/* 3. Card titled "Why" */}
+      <Card title={STRINGS.tagFlow.whyTitle}>
+        <div className="text-text leading-relaxed">
+          {reasonPath.length > 0 ? (
+            <>
+              {reasonPath.slice(0, -1).map((step, i) => (
+                <span key={i} className="text-muted">
+                  {step} <span className="text-line mx-1">→</span>{' '}
+                </span >
+              ))}
+              <b className="font-semibold text-text">{reasonPath[reasonPath.length - 1]}</b>
+            </>
+          ) : (
+            <span className="text-muted">No protocol path recorded</span>
+          )}
+        </div>
+      </Card>
+
+      {/* 4. Card titled "Where the AI ran" */}
+      <Card title={STRINGS.tagFlow.whereAiRanTitle}>
+        <div className="flex flex-col gap-1.5">
+          <RouteBadge route={route} latencyMs={latencyMs} />
+          <div className="text-sm text-muted">
+            {STRINGS.routes.protocolDisclaimer}
           </div>
         </div>
+      </Card>
 
-        <ol className="mt-5 space-y-1 text-sm font-medium">
-          {reasonPath.map((line, index) => (
-            <li key={`${index}-${line}`} className="opacity-90">
-              · {line}
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      {warning && (
-        <p
-          role="status"
-          className="rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-300 ring-1 ring-amber-500/30"
-        >
-          {warning} — flagged for command review.
-        </p>
+      {/* 5. Flagged for review warning card if AI & rules disagreed */}
+      {showReviewWarning && (
+        <Card warn>
+          <div className="font-medium text-warn">
+            {STRINGS.tagFlow.flaggedForReview(aiCategoryWord)}
+          </div>
+        </Card>
       )}
 
-      <div className="flex items-center justify-between">
-        <RouteBadge route={route} />
-        <span className="text-xs text-slate-500">Rules engine decided</span>
+      {/* 6. Bottom actions */}
+      <div className="mt-4 flex flex-col gap-3 pt-2">
+        <BigButton variant="primary" onClick={onConfirm} disabled={busy}>
+          {busy ? STRINGS.common.loading : STRINGS.tagFlow.confirmTag}
+        </BigButton>
+        <BigButton variant="ghost" onClick={onChangeAnswers} disabled={busy}>
+          {STRINGS.tagFlow.changeAnswers}
+        </BigButton>
       </div>
-
-      <button
-        type="button"
-        onClick={onConfirm}
-        className="rounded-2xl bg-sky-600 py-6 text-2xl font-black text-white active:scale-95"
-      >
-        {confirmLabel}
-      </button>
-
-      <button
-        type="button"
-        onClick={onStartOver}
-        className="rounded-xl py-3 text-sm font-semibold text-slate-400 hover:text-slate-200"
-      >
-        Start over
-      </button>
     </div>
   )
 }

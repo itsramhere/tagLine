@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import YesNoQuestion from '../../components/YesNoQuestion.tsx'
 import type { Avpu } from '../../triage/types.ts'
 import type { Question } from './questions.ts'
 
@@ -9,13 +10,12 @@ const AVPU_OPTIONS: { value: Avpu; label: string }[] = [
   { value: 'U', label: 'Unresponsive' },
 ]
 
-interface Props {
+export interface QuestionCardProps {
   question: Question
   onAnswer: (value: boolean | number | Avpu) => void
 }
 
-/** One protocol question. Big targets, one-handed, readable in sunlight. */
-export default function QuestionCard({ question, onAnswer }: Props) {
+export default function QuestionCard({ question, onAnswer }: QuestionCardProps) {
   const [text, setText] = useState('')
 
   function submitNumber() {
@@ -25,70 +25,66 @@ export default function QuestionCard({ question, onAnswer }: Props) {
     setText('')
   }
 
-  return (
-    <section className="rounded-2xl bg-slate-900 p-5 ring-1 ring-slate-700">
-      <h2 className="text-lg font-bold text-white">{question.label}</h2>
+  if (question.kind === 'boolean') {
+    return (
+      <YesNoQuestion
+        question={question.label}
+        onAnswer={(val) => onAnswer(val)}
+      />
+    )
+  }
 
-      {question.kind === 'boolean' && (
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => onAnswer(true)}
-            className="rounded-xl bg-emerald-600 py-5 text-xl font-bold text-white active:scale-95"
-          >
-            Yes
-          </button>
-          <button
-            type="button"
-            onClick={() => onAnswer(false)}
-            className="rounded-xl bg-slate-700 py-5 text-xl font-bold text-white active:scale-95"
-          >
-            No
-          </button>
-        </div>
-      )}
-
-      {question.kind === 'avpu' && (
-        <div className="mt-4 grid grid-cols-2 gap-3">
+  if (question.kind === 'avpu') {
+    return (
+      <div className="flex flex-col gap-4 py-4">
+        <h2 className="text-[22px] font-semibold text-text leading-snug">
+          {question.label}
+        </h2>
+        <div className="grid grid-cols-2 gap-3">
           {AVPU_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               onClick={() => onAnswer(option.value)}
-              className="rounded-xl bg-slate-700 py-4 text-base font-bold text-white active:scale-95"
+              className="min-h-[72px] rounded-[--radius-btn] border border-line bg-surface-2 text-text text-lg font-bold flex items-center justify-center hover:bg-surface active:opacity-80 transition-colors cursor-pointer select-none focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus"
             >
-              <span className="mr-1.5 opacity-60">{option.value}</span>
+              <span className="mr-1.5 opacity-60 font-mono">{option.value}</span>
               {option.label}
             </button>
           ))}
         </div>
-      )}
+      </div>
+    )
+  }
 
-      {question.kind === 'number' && (
-        <div className="mt-4 flex items-center gap-3">
-          <input
-            type="number"
-            inputMode="numeric"
-            value={text}
-            min={question.min}
-            max={question.max}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') submitNumber()
-            }}
-            className="w-full rounded-xl bg-slate-800 px-4 py-4 text-2xl font-bold text-white ring-1 ring-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500"
-            aria-label={question.label}
-          />
-          {question.unit && <span className="text-sm text-slate-400">{question.unit}</span>}
-          <button
-            type="button"
-            onClick={submitNumber}
-            className="rounded-xl bg-sky-600 px-5 py-4 font-bold text-white active:scale-95"
-          >
-            Next
-          </button>
-        </div>
-      )}
-    </section>
+  return (
+    <div className="flex flex-col gap-4 py-4">
+      <h2 className="text-[22px] font-semibold text-text leading-snug">
+        {question.label}
+      </h2>
+      <div className="flex items-center gap-3">
+        <input
+          type="number"
+          inputMode="numeric"
+          value={text}
+          min={question.min}
+          max={question.max}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') submitNumber()
+          }}
+          className="w-full rounded-[--radius-btn] bg-surface-2 border border-line px-4 py-4 text-2xl font-bold text-text focus-visible:outline focus-visible:outline-3 focus-visible:outline-focus"
+          aria-label={question.label}
+        />
+        {question.unit && <span className="text-base text-muted shrink-0">{question.unit}</span>}
+        <button
+          type="button"
+          onClick={submitNumber}
+          className="min-h-[60px] rounded-[--radius-btn] bg-text text-bg px-6 font-bold cursor-pointer hover:opacity-90 active:opacity-80 shrink-0"
+        >
+          Next
+        </button>
+      </div>
+    </div>
   )
 }
