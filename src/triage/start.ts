@@ -1,3 +1,4 @@
+import { NO_SKIPS, TAG_UP, type NotAssessed } from './notAssessed.ts'
 import type { Category, TriageInputs, TriageResult } from './types.ts'
 
 /**
@@ -15,6 +16,10 @@ import type { Category, TriageInputs, TriageResult } from './types.ts'
  *  5. Does not follow simple commands   → RED
  *  6. Otherwise                         → YELLOW
  *
+ * Not assessed: the medic may say a measurement couldn't be taken. A skipped
+ * RED criterion counts as positive (when in doubt, tag up), except that radial
+ * pulse and cap refill are alternative checks, so one of them may be skipped.
+ *
  * The algorithm never guesses: when a field it needs is `null` it returns
  * `category: null` plus the field in `missingInputs` so the UI can ask.
  */
@@ -27,8 +32,12 @@ function incomplete(reasonPath: string[], missing: keyof TriageInputs): TriageRe
   return { category: null, reasonPath, missingInputs: [missing] }
 }
 
-export function triageStart(inputs: TriageInputs): TriageResult {
+export function triageStart(
+  inputs: TriageInputs,
+  notAssessed: NotAssessed = NO_SKIPS,
+): TriageResult {
   const reasonPath: string[] = []
+  const skipped = (key: keyof TriageInputs) => notAssessed.has(key)
 
   // 1. Walking wounded.
   if (inputs.canWalk === null) return incomplete(reasonPath, 'canWalk')
@@ -50,6 +59,9 @@ export function triageStart(inputs: TriageInputs): TriageResult {
   reasonPath.push('Breathing')
 
   // 3. Respiratory rate.
+  if (skipped('respRate')) {
+    return decided('RED', [...reasonPath, `Rate not counted → RED (${TAG_UP})`])
+  }
   if (inputs.respRate === null) return incomplete(reasonPath, 'respRate')
   if (inputs.respRate > 30) {
     return decided('RED', [...reasonPath, `RR ${inputs.respRate} > 30 → RED`])
@@ -57,19 +69,33 @@ export function triageStart(inputs: TriageInputs): TriageResult {
   reasonPath.push(`RR ${inputs.respRate} ≤ 30`)
 
   // 4. Perfusion.
-  if (inputs.radialPulse === null) return incomplete(reasonPath, 'radialPulse')
-  if (!inputs.radialPulse) {
-    return decided('RED', [...reasonPath, 'No radial pulse → RED'])
+  if (skipped('radialPulse') && skipped('capRefillSec')) {
+    return decided('RED', [...reasonPath, `Perfusion not assessed → RED (${TAG_UP})`])
   }
-  reasonPath.push('Radial pulse present')
+  if (skipped('radialPulse')) {
+    reasonPath.push('Radial pulse not checked')
+  } else {
+    if (inputs.radialPulse === null) return incomplete(reasonPath, 'radialPulse')
+    if (!inputs.radialPulse) {
+      return decided('RED', [...reasonPath, 'No radial pulse → RED'])
+    }
+    reasonPath.push('Radial pulse present')
+  }
 
-  if (inputs.capRefillSec === null) return incomplete(reasonPath, 'capRefillSec')
-  if (inputs.capRefillSec > 2) {
-    return decided('RED', [...reasonPath, `Cap refill ${inputs.capRefillSec}s > 2s → RED`])
+  if (skipped('capRefillSec')) {
+    reasonPath.push('Cap refill not checked')
+  } else {
+    if (inputs.capRefillSec === null) return incomplete(reasonPath, 'capRefillSec')
+    if (inputs.capRefillSec > 2) {
+      return decided('RED', [...reasonPath, `Cap refill ${inputs.capRefillSec}s > 2s → RED`])
+    }
+    reasonPath.push(`Cap refill ${inputs.capRefillSec}s ≤ 2s`)
   }
-  reasonPath.push(`Cap refill ${inputs.capRefillSec}s ≤ 2s`)
 
   // 5. Mental status.
+  if (skipped('followsCommands')) {
+    return decided('RED', [...reasonPath, `Commands not assessed → RED (${TAG_UP})`])
+  }
   if (inputs.followsCommands === null) return incomplete(reasonPath, 'followsCommands')
   if (!inputs.followsCommands) {
     return decided('RED', [...reasonPath, 'Does not follow commands → RED'])

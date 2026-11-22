@@ -27,6 +27,7 @@ import {
   type TriageResult,
 } from '../../triage/types.ts'
 import QuestionCard from './QuestionCard.tsx'
+import { NO_SKIPS, SKIPPABLE, type NotAssessed } from '../../triage/notAssessed.ts'
 import { QUESTIONS } from './questions.ts'
 import ResultCard from './ResultCard.tsx'
 import { ageGroupFor, clockTime, getLocation, jitter, mergeInputs, nextTagNumber } from './tagHelpers.ts'
@@ -39,11 +40,18 @@ const STEP_INDEX: Record<Step, number> = { describe: 0, questions: 1, result: 2 
 function factRows(
   inputs: TriageInputs,
   missing: readonly (keyof TriageInputs)[],
+  skipped: NotAssessed,
 ): KeyValueRow[] {
+  const notAssessedRow = (key: keyof typeof STRINGS.tagFlow.factLabels): KeyValueRow => ({
+    label: STRINGS.tagFlow.factLabels[key],
+    value: STRINGS.tagFlow.notAssessed,
+  })
+
   const boolRow = (
     key: 'canWalk' | 'breathing' | 'radialPulse' | 'followsCommands',
     value: boolean | null,
   ): KeyValueRow => {
+    if (skipped.has(key)) return notAssessedRow(key)
     const asking = value === null && missing.includes(key)
     return {
       label: STRINGS.tagFlow.factLabels[key],
@@ -65,7 +73,7 @@ function factRows(
   return [
     boolRow('canWalk', inputs.canWalk),
     boolRow('breathing', inputs.breathing),
-    {
+    skipped.has('respRate') ? notAssessedRow('respRate') : {
       label: STRINGS.tagFlow.factLabels.respRate,
       value: inputs.respRate ?? (respAsking ? STRINGS.tagFlow.asking : '—'),
       mono: inputs.respRate !== null,
@@ -73,7 +81,7 @@ function factRows(
     },
     boolRow('radialPulse', inputs.radialPulse),
     boolRow('followsCommands', inputs.followsCommands),
-    {
+    skipped.has('ageYears') ? notAssessedRow('ageYears') : {
       label: STRINGS.tagFlow.factLabels.ageYears,
       value:
         inputs.ageYears === null
@@ -108,6 +116,7 @@ export default function TagPatient() {
   const [tagNumber] = useState(() => existing?.tagNumber ?? nextTagNumber(medic.shortId))
   const [tagTime] = useState(() => clockTime(existing?.createdAtClient ?? Date.now()))
   const [inputs, setInputs] = useState<TriageInputs>(initialInputs)
+  const [notAssessed, setNotAssessed] = useState<NotAssessed>(NO_SKIPS)
   const [result, setResult] = useState<TriageResult>(() =>
     triage(initialInputs, incident.protocol),
   )
@@ -180,7 +189,7 @@ export default function TagPatient() {
       setAiCategory(extraction.result.aiCategory)
       setExtracted(true)
 
-      const next = triage(merged, incident.protocol)
+      const next = triage(merged, incident.protocol, notAssessed)
       setResult(next)
       setStep(next.category ? 'result' : 'questions')
     } finally {
@@ -188,12 +197,21 @@ export default function TagPatient() {
     }
   }
 
+  function cantAssess() {
+    if (!missingKey || !SKIPPABLE.has(missingKey)) return
+    const skipped = new Set(notAssessed).add(missingKey)
+    setNotAssessed(skipped)
+    const nextResult = triage(inputs, incident.protocol, skipped)
+    setResult(nextResult)
+    if (nextResult.category) setStep('result')
+  }
+
   function answer(value: boolean | number | Avpu) {
     if (!missingKey) return
     const next = { ...inputs, [missingKey]: value } as TriageInputs
     setInputs(next)
 
-    const nextResult = triage(next, incident.protocol)
+    const nextResult = triage(next, incident.protocol, notAssessed)
     setResult(nextResult)
     if (nextResult.category) {
       setStep('result')
@@ -450,6 +468,7 @@ export default function TagPatient() {
                   question={question}
                   eyebrow={STRINGS.tagFlow.missingIntro(result.missingInputs.length)}
                   onAnswer={answer}
+                  onCantAssess={SKIPPABLE.has(question.key) ? cantAssess : undefined}
                 />
               ) : (
                 <p className="text-[16px] text-muted">{STRINGS.tagFlow.noQuestion}</p>
@@ -497,7 +516,7 @@ export default function TagPatient() {
               )
             }
           >
-            <KeyValue rows={factRows(inputs, missing)} />
+            <KeyValue rows={factRows(inputs, missing, notAssessed)} />
           </SidePanel>
         )}
       </div>

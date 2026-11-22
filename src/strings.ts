@@ -130,6 +130,10 @@ export const STRINGS = {
     factSheet: 'Fact sheet',
     factSheetEmpty: 'Filled from your note when you press Triage.',
     asking: 'Asking',
+    notAssessed: 'Not assessed',
+    cantAssess: "Can't assess this",
+    cantAssessHint:
+      'Skip it if you have no way to measure it. The protocol then assumes the worse case and tags up.',
     missingIntro: (n: number) => `Your note didn't say. ${n} question${n === 1 ? '' : 's'}.`,
     decided: {
       categorySetBy: 'Category set by',

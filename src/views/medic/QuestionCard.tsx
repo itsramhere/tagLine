@@ -17,9 +17,32 @@ export interface QuestionCardProps {
   onAnswer: (value: boolean | number | Avpu) => void
   /** e.g. "Your note didn't say. 1 question." */
   eyebrow?: string
+  /** Shown only for inputs a medic may skip; the rules engine then tags up. */
+  onCantAssess?: () => void
 }
 
-export default function QuestionCard({ question, onAnswer, eyebrow }: QuestionCardProps) {
+function CantAssess({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="mt-6 max-w-[460px] border-t border-line pt-4">
+      <button
+        type="button"
+        onClick={onClick}
+        className="cursor-pointer text-[16px] font-semibold text-text underline underline-offset-[3px] hover:text-muted"
+      >
+        {STRINGS.tagFlow.cantAssess}
+      </button>
+      <p className="mt-1 text-[14px] text-muted">{STRINGS.tagFlow.cantAssessHint}</p>
+    </div>
+  )
+}
+
+export default function QuestionCard({
+  question,
+  onAnswer,
+  eyebrow,
+  onCantAssess,
+}: QuestionCardProps) {
+  const skip = onCantAssess ? <CantAssess onClick={onCantAssess} /> : null
   const [text, setText] = useState('')
 
   function submitNumber() {
@@ -30,7 +53,12 @@ export default function QuestionCard({ question, onAnswer, eyebrow }: QuestionCa
   }
 
   if (question.kind === 'boolean') {
-    return <YesNoQuestion question={question.label} eyebrow={eyebrow} onAnswer={onAnswer} />
+    return (
+      <div>
+        <YesNoQuestion question={question.label} eyebrow={eyebrow} onAnswer={onAnswer} />
+        {skip}
+      </div>
+    )
   }
 
   if (question.kind === 'avpu') {
@@ -53,6 +81,7 @@ export default function QuestionCard({ question, onAnswer, eyebrow }: QuestionCa
             </BigButton>
           ))}
         </div>
+        {skip}
       </div>
     )
   }
@@ -82,6 +111,7 @@ export default function QuestionCard({ question, onAnswer, eyebrow }: QuestionCa
           {STRINGS.common.next}
         </BigButton>
       </div>
+      {skip}
     </div>
   )
 }
