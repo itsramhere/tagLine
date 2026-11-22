@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import StackedRouteBar from '../../components/StackedRouteBar.tsx'
 import StatusBar, { TopBarAction } from '../../components/StatusBar.tsx'
+import { UpdateBar } from '../../components/UpdateBar.tsx'
 import { useAnnounce } from '../../components/useAnnounce.ts'
 import { usePatients } from '../../data/usePatients.ts'
 import { STRINGS } from '../../strings.ts'
@@ -113,6 +114,7 @@ export default function CommandBoard() {
           </>
         }
       />
+      <UpdateBar />
 
       <main id="main" className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col px-4 py-5 sm:px-8 sm:py-6">
         <h1 className="sr-only">{STRINGS.command.boardTitle}</h1>

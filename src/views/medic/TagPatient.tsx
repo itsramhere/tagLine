@@ -9,6 +9,7 @@ import SidePanel from '../../components/SidePanel.tsx'
 import StatusBar, { TopBarAction, TopBarLink } from '../../components/StatusBar.tsx'
 import Steps from '../../components/Steps.tsx'
 import UndoToast from '../../components/UndoToast.tsx'
+import { UpdateBar } from '../../components/UpdateBar.tsx'
 import { useAnnounce } from '../../components/useAnnounce.ts'
 import { Waveform } from '../../components/icons.tsx'
 import { getIncident } from '../../data/incidents.ts'
@@ -388,6 +389,7 @@ export default function TagPatient() {
         backTo="/"
         actions={topAction}
       />
+      <UpdateBar />
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px]">
         <main

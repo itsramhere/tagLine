@@ -71,6 +71,12 @@ export const STRINGS = {
     offlineNotice: 'Offline — tags are saved on this device and sync when the network returns.',
   },
 
+  // Service worker update
+  update: {
+    available: 'New version available.',
+    reload: 'Reload',
+  },
+
   // Routes
   routes: {
     device: 'On this device (Gemini Nano)',

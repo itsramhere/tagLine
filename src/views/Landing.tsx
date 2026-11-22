@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { getOnDeviceAvailability } from '../ai/capability.ts'
 import BigButton from '../components/BigButton.tsx'
 import StatusBar from '../components/StatusBar.tsx'
+import { UpdateBar } from '../components/UpdateBar.tsx'
 import { seedDemoIncident } from '../data/demoSeed.ts'
 import { getIncident } from '../data/incidents.ts'
 import { STRINGS } from '../strings.ts'
@@ -59,6 +60,8 @@ export default function Landing() {
           </>
         }
       />
+
+      <UpdateBar />
 
       <main
         id="main"

@@ -1,5 +1,6 @@
 import StatusBar, { TopBarLink } from '../../components/StatusBar.tsx'
 import ThemeToggle from '../../components/ThemeToggle.tsx'
+import { UpdateBar } from '../../components/UpdateBar.tsx'
 import { getMedic } from '../../data/localStore.ts'
 import { usePatients } from '../../data/usePatients.ts'
 import { STRINGS } from '../../strings.ts'
@@ -30,6 +31,7 @@ export default function PatientList() {
           </>
         }
       />
+      <UpdateBar />
 
       <main id="main" className="mx-auto w-full max-w-[1080px] flex-1 px-4 py-6 sm:px-9 sm:py-7">
         <h1 className="text-[28px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[34px]">

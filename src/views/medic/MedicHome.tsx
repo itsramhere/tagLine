@@ -4,6 +4,7 @@ import { getOnDeviceAvailability, prepareOnDeviceModel } from '../../ai/capabili
 import BigButton, { LinkButton } from '../../components/BigButton.tsx'
 import StatusBar from '../../components/StatusBar.tsx'
 import ThemeToggle from '../../components/ThemeToggle.tsx'
+import { UpdateBar } from '../../components/UpdateBar.tsx'
 import { getIncident } from '../../data/incidents.ts'
 import { getMedic, subscribePending } from '../../data/localStore.ts'
 import { usePatients } from '../../data/usePatients.ts'
@@ -89,6 +90,7 @@ export default function MedicHome() {
         backTo="/"
         actions={<ThemeToggle />}
       />
+      <UpdateBar />
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px]">
         <main id="main" className="flex min-h-0 flex-col px-4 py-6 sm:px-9 sm:py-7">

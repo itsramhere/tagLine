@@ -15,7 +15,9 @@ export default defineConfig({
      * only guarantees the code itself loads.
      */
     VitePWA({
-      registerType: 'autoUpdate',
+      // Item 2: never swap the app out from under a medic. The new worker waits
+      // until the Reload button in UpdateBar calls updateServiceWorker(true).
+      registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'Tagline',
@@ -43,6 +45,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        // Explicit: the new worker must not take over until the medic clicks.
+        skipWaiting: false,
+        clientsClaim: false,
         runtimeCaching: [
           {
             // Demo-only tile cache so the board is not a blank grid offline.
