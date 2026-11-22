@@ -150,6 +150,7 @@ export default function PatientTable() {
                       type="button"
                       onClick={() => markTransported(patient.id)}
                       className="h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
+                      aria-label={STRINGS.command.markTransported(patient.tagNumber)}
                     >
                       {STRINGS.command.statusOnScene} → {STRINGS.command.transportAction}
                     </button>

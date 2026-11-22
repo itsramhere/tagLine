@@ -248,6 +248,7 @@ export const STRINGS = {
     boardTitle: 'Command board',
     noPatients: 'No patients recorded yet.',
     transportAction: 'Transport',
+    markTransported: (tag: string) => `Mark patient ${tag} transported`,
     mapEmpty: 'No patients yet — tag one on the medic view and it appears here.',
     needsDecision: 'Needs a decision',
     allMedics: (n: number) => `All medics (${n})`,

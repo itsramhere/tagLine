@@ -28,6 +28,7 @@ import {
 } from '../../triage/types.ts'
 import QuestionCard from './QuestionCard.tsx'
 import { NO_SKIPS, SKIPPABLE, type NotAssessed } from '../../triage/notAssessed.ts'
+import { acceptsAnswer, shortcutAnswer } from './answerKeys.ts'
 import { QUESTIONS } from './questions.ts'
 import ResultCard from './ResultCard.tsx'
 import { ageGroupFor, clockTime, getLocation, jitter, mergeInputs, nextTagNumber } from './tagHelpers.ts'
@@ -207,7 +208,10 @@ export default function TagPatient() {
   }
 
   function answer(value: boolean | number | Avpu) {
-    if (!missingKey) return
+    if (!missingKey || !question) return
+    // Refuse a value of the wrong kind: a yes/no answer belongs to a yes/no
+    // question, a number to a number question, A/V/P/U to mental status.
+    if (!acceptsAnswer(question, value)) return
     const next = { ...inputs, [missingKey]: value } as TriageInputs
     setInputs(next)
 
@@ -293,7 +297,7 @@ export default function TagPatient() {
     setStep('questions')
   }
 
-  // Shortcuts: Ctrl+Enter triage, Y/N answer, Enter confirm, Esc cancel.
+  // Shortcuts: Ctrl+Enter triage, Y/N or A/V/P/U answer, Enter confirm, Esc cancel.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target
@@ -312,6 +316,7 @@ export default function TagPatient() {
         if (step === 'describe' && !busy) void handleTriage()
         return
       }
+      if (event.ctrlKey || event.metaKey || event.altKey) return
       if (typing) return
       if (onControl && (event.key === 'Enter' || event.key === ' ')) return
 
@@ -320,15 +325,12 @@ export default function TagPatient() {
         navigate('/medic')
         return
       }
-      if (step === 'questions') {
-        if (event.key === 'y' || event.key === 'Y') {
+      if (step === 'questions' && question) {
+        // Only the keys that belong to this question kind answer it.
+        const value = shortcutAnswer(question, event.key)
+        if (value !== null) {
           event.preventDefault()
-          answer(true)
-          return
-        }
-        if (event.key === 'n' || event.key === 'N') {
-          event.preventDefault()
-          answer(false)
+          answer(value)
           return
         }
       }

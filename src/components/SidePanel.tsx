@@ -15,9 +15,9 @@ export default function SidePanel({ title, banner, footer, children }: SidePanel
     <aside className="flex min-h-0 flex-col overflow-y-auto border-t border-line lg:border-t-0 lg:border-l">
       {banner}
       {title && (
-        <h3 className="border-b border-line px-5 py-3.5 text-[14px] font-semibold text-muted">
+        <h2 className="border-b border-line px-5 py-3.5 text-[14px] font-semibold text-muted">
           {title}
-        </h3>
+        </h2>
       )}
       {children}
       {footer && (

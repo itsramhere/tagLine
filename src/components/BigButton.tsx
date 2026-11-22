@@ -18,6 +18,14 @@ export interface LinkButtonProps {
   children: React.ReactNode
 }
 
+/**
+ * The badge is written for humans ("Ctrl+Enter"); `aria-keyshortcuts` wants the
+ * accessibility-spec spelling ("Control+Enter").
+ */
+function shortcutSpec(kbd: string): string {
+  return kbd.replace(/\bCtrl\b/g, 'Control')
+}
+
 /** The same button, as a link, for navigation that should be openable in a new tab. */
 export function LinkButton({ to, variant = 'ghost', kbd, children }: LinkButtonProps) {
   const variantClasses =
@@ -28,6 +36,7 @@ export function LinkButton({ to, variant = 'ghost', kbd, children }: LinkButtonP
   return (
     <Link
       to={to}
+      aria-keyshortcuts={kbd ? shortcutSpec(kbd) : undefined}
       className={`inline-flex h-[52px] items-center justify-center gap-2.5 border px-[26px] text-[17px] font-bold select-none ${variantClasses}`}
     >
       <span>{children}</span>
@@ -69,6 +78,7 @@ export default function BigButton({
     <button
       type={type}
       disabled={disabled}
+      aria-keyshortcuts={kbd ? shortcutSpec(kbd) : undefined}
       className={`${base} ${size} ${variantClasses} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
     >

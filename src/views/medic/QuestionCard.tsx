@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BigButton from '../../components/BigButton.tsx'
 import YesNoQuestion from '../../components/YesNoQuestion.tsx'
 import { STRINGS } from '../../strings.ts'
@@ -44,6 +44,17 @@ export default function QuestionCard({
 }: QuestionCardProps) {
   const skip = onCantAssess ? <CantAssess onClick={onCantAssess} /> : null
   const [text, setText] = useState('')
+  const numberRef = useRef<HTMLInputElement>(null)
+  const isNumber = question.kind === 'number'
+
+  // The medic is about to type a number, so put the cursor in the box as soon
+  // as the question appears. Deferred a frame so it wins over the step-level
+  // focus move in TagPatient.
+  useEffect(() => {
+    if (!isNumber) return
+    const frame = requestAnimationFrame(() => numberRef.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [isNumber, question.key])
 
   function submitNumber() {
     const parsed = Number.parseFloat(text)
@@ -74,9 +85,9 @@ export default function QuestionCard({
               key={option.value}
               variant="ghost"
               tall
+              kbd={option.value}
               onClick={() => onAnswer(option.value)}
             >
-              <span className="mono mr-2 text-[16px] opacity-60">{option.value}</span>
               {option.label}
             </BigButton>
           ))}
@@ -94,6 +105,7 @@ export default function QuestionCard({
       </h2>
       <div className="flex max-w-[460px] items-center gap-3">
         <input
+          ref={numberRef}
           type="number"
           inputMode="numeric"
           value={text}

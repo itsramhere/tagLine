@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -22,10 +23,24 @@ test('tags a patient offline and sees it on the command board', async ({ page, c
   await page.getByRole('button', { name: 'Next' }).click()
 
   await expect(page.getByRole('heading', { name: 'Can they walk?' })).toBeVisible()
-  await page.getByRole('button', { name: 'No', exact: true }).click()
+  const noButton = page.getByRole('button', { name: 'No', exact: true })
+  const yesButtonOnWalk = page.getByRole('button', { name: 'Yes', exact: true })
+  await expect(noButton).toBeVisible()
+  await expect(yesButtonOnWalk).toBeVisible()
+  await expect(noButton).toHaveAccessibleName('No')
+  await expect(yesButtonOnWalk).toHaveAccessibleName('Yes')
+
+  // Accessibility audit on the question card (verifies accessible names and no a11y violations)
+  const a11yResults = await new AxeBuilder({ page }).analyze()
+  expect(a11yResults.violations).toEqual([])
+
+  await noButton.click()
 
   await expect(page.getByRole('heading', { name: 'Are they breathing?' })).toBeVisible()
-  await page.getByRole('button', { name: 'Yes', exact: true }).click()
+  const yesButton = page.getByRole('button', { name: 'Yes', exact: true })
+  await expect(yesButton).toBeVisible()
+  await expect(yesButton).toHaveAccessibleName('Yes')
+  await yesButton.click()
 
   await expect(page.getByRole('heading', { name: 'Breaths per minute' })).toBeVisible()
   await page.getByLabel('Breaths per minute').fill('34')
@@ -33,6 +48,11 @@ test('tags a patient offline and sees it on the command board', async ({ page, c
 
   // RR 34 > 30 → RED, decided by START, not by the model.
   await expect(page.getByRole('status', { name: /Triage result: Immediate/ })).toBeVisible()
+
+  // Accessibility audit on the result screen.
+  const resultA11y = await new AxeBuilder({ page }).analyze()
+  expect(resultA11y.violations).toEqual([])
+
   await page.getByRole('button', { name: 'Confirm tag' }).click()
 
   await context.setOffline(false)
