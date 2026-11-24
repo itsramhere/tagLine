@@ -11,7 +11,13 @@ const CATEGORY_TEXT: Record<Category, string> = {
 }
 
 /** One patient line: category word, tag and note, arrow. */
-export default function PatientRow({ patient }: { patient: Patient }) {
+export default function PatientRow({
+  patient,
+  overdueByMin,
+}: {
+  patient: Patient
+  overdueByMin?: number
+}) {
   return (
     <Link
       to={`/medic/tag?retriage=${patient.id}`}
@@ -24,6 +30,11 @@ export default function PatientRow({ patient }: { patient: Patient }) {
         <span className="mono block text-[15px] text-muted">
           {patient.tagNumber} · {clockTime(patient.createdAtClient)}
         </span>
+        {overdueByMin !== undefined && (
+          <span className="mono block text-[13px] text-warn">
+            {STRINGS.command.recheckOverdue(overdueByMin)}
+          </span>
+        )}
         <span className="block truncate text-[15px] text-muted">{patient.note || '—'}</span>
       </span>
       <span aria-hidden="true" className="text-[18px] text-muted">

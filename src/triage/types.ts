@@ -76,6 +76,14 @@ export interface PatientHistoryEntry {
   at: number
   category: Category
   by: string
+  /**
+   * TRIAGE is a medic's assessment and restarts the re-check clock; OVERRIDE is
+   * a commander changing the category and does not. Entries written before
+   * this field existed have no kind and count as TRIAGE.
+   */
+  kind?: 'TRIAGE' | 'OVERRIDE'
+  /** The "Can't assess" choices in force when this entry was written. */
+  notAssessed?: (keyof TriageInputs)[]
 }
 
 export interface Patient {
@@ -85,6 +93,12 @@ export interface Patient {
   category: Category
   rulesReasonPath: string[]
   inputs: TriageInputs
+  /**
+   * Inputs the medic marked "Can't assess" for this tag, in the order they were
+   * skipped. Stored as an array so it survives localStorage and Firestore; the
+   * rules engine takes a `NotAssessed` set.
+   */
+  notAssessed?: (keyof TriageInputs)[]
   /** What the AI alone would have said — used for cross-check only. */
   aiCategory?: Category
   needsReview: boolean

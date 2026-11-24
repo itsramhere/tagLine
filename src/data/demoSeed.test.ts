@@ -3,6 +3,7 @@ import { DEMO_INCIDENT } from './incidents.ts'
 import { buildDemoPatients, DEMO_PATIENT_COUNT, seedDemoIncident } from './demoSeed.ts'
 import { clearPatients, listPatients } from './localStore.ts'
 import { CATEGORY_ORDER, type Category } from '../triage/types.ts'
+import { dueForRetriage } from '../triage/retriage.ts'
 
 const NOW = 1_700_000_000_000
 
@@ -64,6 +65,34 @@ describe('buildDemoPatients', () => {
   it('covers all three inference routes so the routing stats are not flat', () => {
     const routes = new Set(buildDemoPatients(NOW).map((patient) => patient.route))
     expect(routes).toEqual(new Set(['ON_DEVICE', 'CLOUD', 'RULES_ONLY']))
+  })
+
+  it('records realistic "Can\'t assess" choices and tags from them', () => {
+    const patients = buildDemoPatients(NOW)
+
+    const uncounted = patients.find((patient) => patient.notAssessed?.includes('respRate'))
+    expect(uncounted?.category).toBe('RED')
+    expect(uncounted?.rulesReasonPath.join(' ')).toContain('Rate not counted')
+
+    const noCapRefill = patients.find((patient) => patient.notAssessed?.includes('capRefillSec'))
+    expect(noCapRefill?.category).toBe('YELLOW')
+    expect(noCapRefill?.rulesReasonPath.join(' ')).toContain('Cap refill not checked')
+
+    const noPulse = patients.find((patient) => patient.notAssessed?.includes('radialPulse'))
+    expect(noPulse?.category).toBe('YELLOW')
+    expect(noPulse?.rulesReasonPath.join(' ')).toContain('Radial pulse not checked')
+  })
+
+  it('copies the skips into the history entry', () => {
+    for (const patient of buildDemoPatients(NOW)) {
+      expect(patient.history[0].notAssessed).toEqual(patient.notAssessed)
+    }
+  })
+
+  it('seeds 2 overdue RED and 1 overdue YELLOW for the re-check demo', () => {
+    const overdue = buildDemoPatients(NOW).filter((patient) => dueForRetriage(patient, NOW).due)
+    expect(overdue.filter((patient) => patient.category === 'RED')).toHaveLength(2)
+    expect(overdue.filter((patient) => patient.category === 'YELLOW')).toHaveLength(1)
   })
 })
 

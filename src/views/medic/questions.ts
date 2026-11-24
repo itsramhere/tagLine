@@ -1,4 +1,4 @@
-import type { TriageInputs } from '../../triage/types.ts'
+import type { Avpu, TriageInputs } from '../../triage/types.ts'
 
 /**
  * UI copy for the protocol questions. Kept out of `src/triage/` on purpose:
@@ -6,6 +6,14 @@ import type { TriageInputs } from '../../triage/types.ts'
  */
 
 export type QuestionKind = 'boolean' | 'number' | 'avpu'
+
+/** JumpSTART mental status, in the order the buttons are shown. */
+export const AVPU_LABELS: Record<Avpu, string> = {
+  A: 'Alert',
+  V: 'Voice',
+  P: 'Pain',
+  U: 'Unresponsive',
+}
 
 export interface Question {
   key: keyof TriageInputs

@@ -1,4 +1,5 @@
 import type { Protocol } from '../triage/types.ts'
+import type { RetriageConfig } from '../triage/retriage.ts'
 
 /**
  * Remote Config: defaults, `fetchAndActivate`, typed getters.
@@ -12,6 +13,8 @@ export interface RemoteConfigValues {
   ondevice_enabled: boolean
   cloud_model: string
   flag_on_disagreement: boolean
+  retriage_red_min: number
+  retriage_yellow_min: number
 }
 
 /** Cloud model for planning / SITREP (Gemini Developer API, no billing required). */
@@ -22,6 +25,8 @@ export const REMOTE_CONFIG_DEFAULTS: RemoteConfigValues = {
   ondevice_enabled: true,
   cloud_model: DEFAULT_CLOUD_MODEL,
   flag_on_disagreement: true,
+  retriage_red_min: 15,
+  retriage_yellow_min: 30,
 }
 
 let current: RemoteConfigValues = { ...REMOTE_CONFIG_DEFAULTS }
@@ -29,6 +34,14 @@ const listeners = new Set<(values: RemoteConfigValues) => void>()
 
 export function getConfig(): RemoteConfigValues {
   return current
+}
+
+/** The re-check thresholds as the pure `dueForRetriage` function expects them. */
+export function getRetriageConfig(): RetriageConfig {
+  return {
+    redMin: current.retriage_red_min,
+    yellowMin: current.retriage_yellow_min,
+  }
 }
 
 export function subscribeConfig(listener: (values: RemoteConfigValues) => void): () => void {
@@ -59,6 +72,8 @@ export async function startRemoteConfig(): Promise<void> {
     ondevice_enabled: REMOTE_CONFIG_DEFAULTS.ondevice_enabled,
     cloud_model: REMOTE_CONFIG_DEFAULTS.cloud_model,
     flag_on_disagreement: REMOTE_CONFIG_DEFAULTS.flag_on_disagreement,
+    retriage_red_min: REMOTE_CONFIG_DEFAULTS.retriage_red_min,
+    retriage_yellow_min: REMOTE_CONFIG_DEFAULTS.retriage_yellow_min,
   }
 
   const read = () => {
@@ -68,6 +83,12 @@ export async function startRemoteConfig(): Promise<void> {
       ondevice_enabled: rc.getBoolean(remoteConfig, 'ondevice_enabled'),
       cloud_model: rc.getString(remoteConfig, 'cloud_model') || DEFAULT_CLOUD_MODEL,
       flag_on_disagreement: rc.getBoolean(remoteConfig, 'flag_on_disagreement'),
+      retriage_red_min:
+        rc.getNumber(remoteConfig, 'retriage_red_min') ||
+        REMOTE_CONFIG_DEFAULTS.retriage_red_min,
+      retriage_yellow_min:
+        rc.getNumber(remoteConfig, 'retriage_yellow_min') ||
+        REMOTE_CONFIG_DEFAULTS.retriage_yellow_min,
     }
     for (const listener of listeners) listener(current)
   }

@@ -113,13 +113,13 @@ describe('reviewPatients', () => {
 describe('medicSummaries', () => {
   it('groups by medic and keeps the latest tag time', () => {
     const summaries = medicSummaries([
-      patient({ medicId: 'm1', createdAtClient: 10 }),
-      patient({ medicId: 'm1', createdAtClient: 30, status: 'TRANSPORTED' }),
-      patient({ medicId: 'm2', createdAtClient: 20 }),
+      patient({ medicId: 'm1', tagNumber: 'M1-001', createdAtClient: 10 }),
+      patient({ medicId: 'm1', tagNumber: 'M1-002', createdAtClient: 30, status: 'TRANSPORTED' }),
+      patient({ medicId: 'm2', tagNumber: 'M2-001', createdAtClient: 20 }),
     ])
     expect(summaries).toEqual([
-      { medicId: 'm1', count: 2, onScene: 1, lastAt: 30 },
-      { medicId: 'm2', count: 1, onScene: 1, lastAt: 20 },
+      { medicId: 'm1', shortId: 'M1', count: 2, onScene: 1, lastAt: 30 },
+      { medicId: 'm2', shortId: 'M2', count: 1, onScene: 1, lastAt: 20 },
     ])
   })
 

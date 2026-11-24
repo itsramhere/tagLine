@@ -27,6 +27,20 @@
       },
       "description": "Set needsReview when the AI's reading disagrees with the rules engine.",
       "valueType": "BOOLEAN"
+    },
+    "retriage_red_min": {
+      "defaultValue": {
+        "value": "15"
+      },
+      "description": "Minutes between re-checks for an Immediate (RED) casualty.",
+      "valueType": "NUMBER"
+    },
+    "retriage_yellow_min": {
+      "defaultValue": {
+        "value": "30"
+      },
+      "description": "Minutes between re-checks for a Delayed (YELLOW) casualty.",
+      "valueType": "NUMBER"
     }
   }
 }

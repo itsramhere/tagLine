@@ -107,11 +107,10 @@ export default function AttentionRail() {
 
             {quietMedics.map((m) => {
               const minutesQuiet = Math.floor((now - m.lastAt) / 60000)
-              const idShort = m.medicId.slice(-6)
               return (
                 <div key={m.medicId} className="border-b border-line px-4 py-3.5">
                   <b className="block text-[15px] font-semibold">
-                    {STRINGS.command.medicQuiet(idShort, minutesQuiet)}
+                    {STRINGS.command.medicQuiet(m.shortId, minutesQuiet)}
                   </b>
                   <span className="mt-0.5 block text-[14px] text-muted">
                     {STRINGS.command.lastTagAt(relative(m.lastAt))}
@@ -130,7 +129,7 @@ export default function AttentionRail() {
         <ul className="mt-2 flex flex-col gap-1.5 text-[14px] text-muted">
           {medics.map((m) => (
             <li key={m.medicId} className="mono flex items-center justify-between">
-              <span>{m.medicId.slice(-6)}</span>
+              <span>{m.shortId}</span>
               <span>
                 {m.count} tag{m.count === 1 ? '' : 's'} · {relative(m.lastAt)}
               </span>

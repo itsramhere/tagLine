@@ -1,5 +1,6 @@
 import { DEMO_INCIDENT } from './incidents.ts'
 import { insertPatient, listPatients } from './localStore.ts'
+import { toNotAssessed } from '../triage/notAssessed.ts'
 import { triage } from '../triage/triage.ts'
 import {
   EMPTY_INPUTS,
@@ -25,6 +26,10 @@ interface Spec {
   injuries: string[]
   route: InferenceRoute
   inputs: TriageInputs
+  /** Inputs the medic could not assess; the rules engine tags up from them. */
+  notAssessed?: (keyof TriageInputs)[]
+  /** Minutes before the seed clock; defaults to a 30 s cadence. */
+  ageMin?: number
 }
 
 const inputs = (overrides: Partial<TriageInputs>): TriageInputs => ({ ...EMPTY_INPUTS, ...overrides })
@@ -35,6 +40,7 @@ const RED: Spec[] = [
     note: 'Adult male, not breathing until we repositioned the airway, then about 34 a minute.',
     injuries: ['head laceration'],
     route: 'ON_DEVICE',
+    ageMin: 22,
     inputs: inputs({
       canWalk: false,
       breathing: false,
@@ -44,13 +50,14 @@ const RED: Spec[] = [
     }),
   },
   {
-    note: 'Woman, breathing fast at about 36 a minute, radial pulse present, follows commands.',
+    note: 'Woman, breathing fast, radial pulse present, follows commands. No watch to count breaths.',
     injuries: ['flail chest'],
     route: 'ON_DEVICE',
+    notAssessed: ['respRate'],
+    ageMin: 18,
     inputs: inputs({
       canWalk: false,
       breathing: true,
-      respRate: 36,
       radialPulse: true,
       capRefillSec: 2,
       followsCommands: true,
@@ -88,28 +95,29 @@ const RED: Spec[] = [
 /** 6 of 25 — delayed. */
 const YELLOW: Spec[] = [
   {
-    note: 'Adult, cannot walk, breathing 22 a minute, radial pulse present, cap refill 2 seconds.',
+    note: 'Adult, cannot walk, breathing 22 a minute, radial pulse present. Fingers too cold for cap refill.',
     injuries: ['closed tibia fracture'],
     route: 'ON_DEVICE',
+    notAssessed: ['capRefillSec'],
+    ageMin: 41,
     inputs: inputs({
       canWalk: false,
       breathing: true,
       respRate: 22,
       radialPulse: true,
-      capRefillSec: 2,
       followsCommands: true,
       ageYears: 34,
     }),
   },
   {
-    note: 'Woman in her fifties, not walking, RR 26, radial pulse present, follows commands.',
+    note: 'Woman in her fifties, not walking, RR 26, cap refill 1 second, follows commands. Wrist too swollen to feel a pulse.',
     injuries: ['shoulder dislocation'],
     route: 'CLOUD',
+    notAssessed: ['radialPulse'],
     inputs: inputs({
       canWalk: false,
       breathing: true,
       respRate: 26,
-      radialPulse: true,
       capRefillSec: 1,
       followsCommands: true,
       ageYears: 52,
@@ -246,25 +254,36 @@ export function buildDemoPatients(now: number = Date.now()): Omit<Patient, 'id'>
   const random = mulberry32(0x9b05c1)
   const counters = new Map<string, number>()
 
-  return specs.map((spec, index) => {
+  // Oldest first, so the board's "synced" column reads like a real incident.
+  // A 30 s cadence keeps most tags inside the re-check window; the explicit
+  // ages above are the overdue RED/RED/YELLOW the demo points at.
+  const ordered = specs
+    .map((spec, index) => ({
+      spec,
+      ageMin: spec.ageMin ?? (specs.length - index) * 0.5,
+    }))
+    .sort((a, b) => b.ageMin - a.ageMin)
+
+  return ordered.map(({ spec, ageMin }, index) => {
     const medicIndex = index % MEDICS.length
     const medicId = MEDICS[medicIndex]
     const shortId = SHORT_IDS[medicIndex]
     const used = (counters.get(shortId) ?? 0) + 1
     counters.set(shortId, used)
 
-    const result = triage(spec.inputs, DEMO_INCIDENT.protocol)
+    const result = triage(spec.inputs, DEMO_INCIDENT.protocol, toNotAssessed(spec.notAssessed))
     if (!result.category) {
       throw new Error(`Demo patient ${index} does not decide: ${result.missingInputs.join(', ')}`)
     }
 
-    const createdAtClient = now - (specs.length - index) * 45_000
+    const createdAtClient = now - ageMin * 60_000
 
     return {
       tagNumber: `${shortId}-${String(used).padStart(3, '0')}`,
       category: result.category,
       rulesReasonPath: result.reasonPath,
       inputs: spec.inputs,
+      notAssessed: spec.notAssessed,
       needsReview: false,
       note: spec.note,
       injuries: spec.injuries,
@@ -277,7 +296,15 @@ export function buildDemoPatients(now: number = Date.now()): Omit<Patient, 'id'>
       medicId,
       status: 'ON_SCENE',
       createdAtClient,
-      history: [{ at: createdAtClient, category: result.category, by: medicId }],
+      history: [
+        {
+          at: createdAtClient,
+          category: result.category,
+          by: medicId,
+          kind: 'TRIAGE',
+          notAssessed: spec.notAssessed,
+        },
+      ],
     }
   })
 }

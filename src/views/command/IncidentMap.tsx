@@ -5,8 +5,11 @@ import 'leaflet/dist/leaflet.css'
 import { getIncident } from '../../data/incidents.ts'
 import { markTransported } from '../../data/patients.ts'
 import { usePatients } from '../../data/usePatients.ts'
+import { getRetriageConfig } from '../../firebase/remoteConfig.ts'
 import { STRINGS } from '../../strings.ts'
+import { dueForRetriage } from '../../triage/retriage.ts'
 import { CATEGORY_LABEL, type Category, type Patient } from '../../triage/types.ts'
+import { QUESTIONS } from '../medic/questions.ts'
 
 const PIN_COLORS: Record<Category, string> = {
   RED: 'var(--color-t-red)',
@@ -28,11 +31,15 @@ function getSvgPath(category: Category): string {
   }
 }
 
-function createPinIcon(category: Category, isNew: boolean): L.DivIcon {
+function createPinIcon(category: Category, isNew: boolean, overdue: boolean): L.DivIcon {
   const color = PIN_COLORS[category]
   const path = getSvgPath(category)
   const ringHtml = isNew
     ? '<span class="pin-ring ring" style="position:absolute;width:44px;height:44px;top:-9px;left:-9px;border:3px solid #fff;border-radius:50%;pointer-events:none;"></span>'
+    : ''
+  // A dashed outline, not a colour: the legend explains it.
+  const overdueHtml = overdue
+    ? '<span style="position:absolute;width:34px;height:34px;top:-4px;left:-4px;border:2px dashed var(--color-text);border-radius:50%;pointer-events:none;"></span>'
     : ''
 
   return L.divIcon({
@@ -40,6 +47,7 @@ function createPinIcon(category: Category, isNew: boolean): L.DivIcon {
     html: `
       <div style="position:relative;width:26px;height:26px;">
         ${ringHtml}
+        ${overdueHtml}
         <svg viewBox="0 0 24 24" style="width:26px;height:26px;color:${color};display:block;" aria-hidden="true">
           ${path}
         </svg>
@@ -100,6 +108,18 @@ function PatientMarker({ patient, icon }: PatientMarkerProps) {
           <div className="text-[13px] text-muted">
             {patient.rulesReasonPath.at(-1) ?? STRINGS.tagFlow.noPath}
           </div>
+          {patient.notAssessed && patient.notAssessed.length > 0 && (
+            <div className="text-[13px] text-muted">
+              <div className="font-semibold">
+                {STRINGS.command.notAssessedCount(patient.notAssessed.length)}
+              </div>
+              <ul className="mt-0.5 list-disc pl-4">
+                {patient.notAssessed.map((key) => (
+                  <li key={key}>{QUESTIONS[key].label}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="text-[13px] text-muted">
             {patient.status === 'TRANSPORTED'
               ? STRINGS.command.statusTransported
@@ -125,6 +145,7 @@ function PatientMarker({ patient, icon }: PatientMarkerProps) {
 export default function IncidentMap() {
   const incident = getIncident()
   const patients = usePatients()
+  const config = getRetriageConfig()
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -155,7 +176,11 @@ export default function IncidentMap() {
           <PatientMarker
             key={patient.id}
             patient={patient}
-            icon={createPinIcon(patient.category, now - patient.createdAtClient < 10000)}
+            icon={createPinIcon(
+              patient.category,
+              now - patient.createdAtClient < 10000,
+              dueForRetriage(patient, now, config).due,
+            )}
           />
         ))}
       </MapContainer>
@@ -165,6 +190,14 @@ export default function IncidentMap() {
           {STRINGS.command.mapEmpty}
         </p>
       )}
+
+      <div className="pointer-events-none absolute bottom-3 left-3 z-[500] flex items-center gap-2 border border-line bg-bg/90 px-2.5 py-1.5 text-[12px] text-muted">
+        <span
+          aria-hidden="true"
+          className="inline-block h-3.5 w-3.5 rounded-full border-2 border-dashed border-text"
+        />
+        {STRINGS.command.overdueLegend}
+      </div>
     </section>
   )
 }

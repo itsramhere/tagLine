@@ -5,10 +5,14 @@ import BigButton, { LinkButton } from '../../components/BigButton.tsx'
 import StatusBar from '../../components/StatusBar.tsx'
 import ThemeToggle from '../../components/ThemeToggle.tsx'
 import { UpdateBar } from '../../components/UpdateBar.tsx'
+import { useNow } from '../../components/useNow.ts'
 import { getIncident } from '../../data/incidents.ts'
 import { getMedic, subscribePending } from '../../data/localStore.ts'
 import { usePatients } from '../../data/usePatients.ts'
+import { getRetriageConfig } from '../../firebase/remoteConfig.ts'
 import { STRINGS } from '../../strings.ts'
+import { dueForRetriage } from '../../triage/retriage.ts'
+import { getHandsFree, setHandsFree } from '../../voice/handsFreeSetting.ts'
 import { CATEGORY_ORDER } from '../../triage/types.ts'
 import PatientRow from './PatientRow.tsx'
 
@@ -30,6 +34,19 @@ export default function MedicHome() {
       if (priorityDiff !== 0) return priorityDiff
       return (b.createdAtClient ?? 0) - (a.createdAtClient ?? 0)
     })
+
+  const now = useNow()
+  const config = getRetriageConfig()
+  const due = mine
+    .map((patient) => ({ patient, status: dueForRetriage(patient, now, config) }))
+    .filter(({ status }) => status.due)
+
+  const [handsFree, setHandsFreeState] = useState(getHandsFree)
+  function toggleHandsFree() {
+    const next = !handsFree
+    setHandsFree(next)
+    setHandsFreeState(next)
+  }
 
   const [queued, setQueued] = useState(0)
   const [aiReady, setAiReady] = useState(false)
@@ -106,6 +123,21 @@ export default function MedicHome() {
             </BigButton>
           </div>
 
+          {due.length > 0 && (
+            <section className="mb-6 border border-warn/40">
+              <h2 className="border-b border-line px-4 py-2.5 text-[14px] font-semibold text-warn">
+                {STRINGS.medicHome.dueForRecheck(due.length)}
+              </h2>
+              <ul>
+                {due.map(({ patient, status }) => (
+                  <li key={patient.id}>
+                    <PatientRow patient={patient} overdueByMin={status.overdueByMin} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {mine.length === 0 ? (
             <p className="border-t border-line py-10 text-[16px] text-muted">
               {STRINGS.medicHome.emptyPatients}
@@ -173,6 +205,30 @@ export default function MedicHome() {
                 </button>
               </>
             )}
+          </div>
+
+          <h2 className="border-b border-line px-5 py-3.5 text-[14px] font-semibold text-muted">
+            {STRINGS.medicHome.handsFreeTitle}
+          </h2>
+          <div className="border-b border-line px-5 py-4">
+            <div className="flex items-center justify-between gap-3">
+              <span id="hands-free-label" className="text-[17px] font-bold">
+                {STRINGS.medicHome.handsFreeTitle}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={handsFree}
+                aria-labelledby="hands-free-label"
+                onClick={toggleHandsFree}
+                className="h-11 min-w-[72px] cursor-pointer border border-line2 px-4 text-[16px] font-bold hover:bg-raise aria-checked:border-text aria-checked:bg-text aria-checked:text-bg"
+              >
+                {handsFree ? STRINGS.medicHome.handsFreeOn : STRINGS.medicHome.handsFreeOff}
+              </button>
+            </div>
+            <p className="mt-2 text-[15px] leading-[1.45] text-muted">
+              {STRINGS.medicHome.handsFreeDesc}
+            </p>
           </div>
 
           <h2 className="border-b border-line px-5 py-3.5 text-[14px] font-semibold text-muted">

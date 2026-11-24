@@ -3,14 +3,11 @@ import BigButton from '../../components/BigButton.tsx'
 import YesNoQuestion from '../../components/YesNoQuestion.tsx'
 import { STRINGS } from '../../strings.ts'
 import type { Avpu } from '../../triage/types.ts'
-import type { Question } from './questions.ts'
+import { AVPU_LABELS, type Question } from './questions.ts'
 
-const AVPU_OPTIONS: { value: Avpu; label: string }[] = [
-  { value: 'A', label: 'Alert' },
-  { value: 'V', label: 'Voice' },
-  { value: 'P', label: 'Pain' },
-  { value: 'U', label: 'Unresponsive' },
-]
+const AVPU_OPTIONS: { value: Avpu; label: string }[] = (
+  Object.keys(AVPU_LABELS) as Avpu[]
+).map((value) => ({ value, label: AVPU_LABELS[value] }))
 
 export interface QuestionCardProps {
   question: Question

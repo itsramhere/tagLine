@@ -1,7 +1,11 @@
 import { useState } from 'react'
+import { useNow } from '../../components/useNow.ts'
 import { markTransported } from '../../data/patients.ts'
 import { usePatients } from '../../data/usePatients.ts'
+import { getRetriageConfig } from '../../firebase/remoteConfig.ts'
 import { STRINGS } from '../../strings.ts'
+import { medicShortId } from '../../triage/medicShortId.ts'
+import { dueForRetriage } from '../../triage/retriage.ts'
 import { CATEGORY_ORDER, type Category, type Patient } from '../../triage/types.ts'
 
 type SortColumn = 'tag' | 'category' | 'medic' | 'synced' | 'status' | 'hospital'
@@ -48,6 +52,8 @@ function SortButton({ column, label, sortCol, sortDir, onSort }: SortButtonProps
 
 export default function PatientTable() {
   const patients = usePatients()
+  const now = useNow()
+  const config = getRetriageConfig()
   const [sortCol, setSortCol] = useState<SortColumn>('synced')
   const [sortDir, setSortDir] = useState<SortDirection>('descending')
 
@@ -61,6 +67,11 @@ export default function PatientTable() {
   }
 
   const sortedPatients = [...patients].sort((a: Patient, b: Patient) => {
+    // Overdue re-checks always sit at the top, whatever the column sort.
+    const aDue = dueForRetriage(a, now, config).due
+    const bDue = dueForRetriage(b, now, config).due
+    if (aDue !== bDue) return aDue ? -1 : 1
+
     let cmp = 0
     switch (sortCol) {
       case 'tag':
@@ -70,7 +81,9 @@ export default function PatientTable() {
         cmp = CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
         break
       case 'medic':
-        cmp = a.medicId.localeCompare(b.medicId)
+        cmp =
+          medicShortId(a).localeCompare(medicShortId(b), undefined, { numeric: true }) ||
+          a.medicId.localeCompare(b.medicId)
         break
       case 'synced':
         cmp = a.createdAtClient - b.createdAtClient
@@ -126,41 +139,65 @@ export default function PatientTable() {
               </td>
             </tr>
           ) : (
-            sortedPatients.map((patient) => (
-              <tr key={patient.id} className="border-b border-line hover:bg-raise">
-                <td className="mono px-4 py-3 font-semibold">{patient.tagNumber}</td>
-                <td className="px-4 py-3">
-                  <span className={`font-bold ${CATEGORY_TEXT[patient.category]}`}>
-                    {STRINGS.categories[patient.category]}
-                  </span>
-                </td>
-                <td className="mono px-4 py-3 text-[14px] text-muted">
-                  {patient.medicId.slice(-6)}
-                </td>
-                <td className="px-4 py-3 text-[14px] text-muted">
-                  {formatRelativeTime(patient.createdAtClient)}
-                </td>
-                <td className="px-4 py-3">
-                  {patient.status === 'TRANSPORTED' ? (
-                    <span className="text-[14px] text-muted">
-                      {STRINGS.command.statusTransported}
+            sortedPatients.map((patient) => {
+              const overdue = dueForRetriage(patient, now, config)
+              const naCount = patient.notAssessed?.length ?? 0
+              return (
+                <tr key={patient.id} className="border-b border-line hover:bg-raise">
+                  <td className="mono px-4 py-3 font-semibold whitespace-nowrap">{patient.tagNumber}</td>
+                  <td className="px-4 py-3">
+                    <span className={`font-bold ${CATEGORY_TEXT[patient.category]}`}>
+                      {STRINGS.categories[patient.category]}
                     </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => markTransported(patient.id)}
-                      className="h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
-                      aria-label={STRINGS.command.markTransported(patient.tagNumber)}
-                    >
-                      {STRINGS.command.statusOnScene} → {STRINGS.command.transportAction}
-                    </button>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-[14px] text-muted">
-                  {patient.hospitalId ?? '—'}
-                </td>
-              </tr>
-            ))
+                    {(naCount > 0 || overdue.due) && (
+                      <span className="mono mt-0.5 block whitespace-nowrap text-[13px]">
+                        {naCount > 0 && (
+                          <span className="text-muted">
+                            <span aria-hidden="true">{STRINGS.command.notAssessedShort(naCount)}</span>
+                            <span className="sr-only">{STRINGS.command.notAssessedCount(naCount)}</span>
+                          </span>
+                        )}
+                        {naCount > 0 && overdue.due && (
+                          <span aria-hidden="true" className="text-muted">
+                            {' · '}
+                          </span>
+                        )}
+                        {overdue.due && (
+                          <span className="text-warn">
+                            {STRINGS.command.recheckOverdue(overdue.overdueByMin)}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                  <td className="mono px-4 py-3 text-[14px] text-muted">
+                    {medicShortId(patient)}
+                  </td>
+                  <td className="px-4 py-3 text-[14px] text-muted">
+                    {formatRelativeTime(patient.createdAtClient)}
+                  </td>
+                  <td className="px-4 py-3">
+                    {patient.status === 'TRANSPORTED' ? (
+                      <span className="text-[14px] text-muted">
+                        {STRINGS.command.statusTransported}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => markTransported(patient.id)}
+                        className="h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
+                        aria-label={STRINGS.command.markTransported(patient.tagNumber)}
+                      >
+                        {STRINGS.command.statusOnScene} → {STRINGS.command.transportAction}
+                      </button>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-[14px] text-muted">
+                    {patient.hospitalId ?? '—'}
+                  </td>
+                </tr>
+              )
+            })
           )}
         </tbody>
       </table>

@@ -1,3 +1,4 @@
+import { medicShortId } from '../../triage/medicShortId.ts'
 import { CATEGORY_ORDER, type Category, type InferenceRoute, type Patient } from '../../triage/types.ts'
 
 /**
@@ -90,6 +91,8 @@ export function reviewPatients(patients: readonly Patient[]): Patient[] {
 
 export interface MedicSummary {
   medicId: string
+  /** "M2", for display; the uid is not meant to be read. */
+  shortId: string
   count: number
   onScene: number
   lastAt: number
@@ -108,6 +111,7 @@ export function medicSummaries(patients: readonly Patient[]): MedicSummary[] {
     } else {
       byMedic.set(patient.medicId, {
         medicId: patient.medicId,
+        shortId: medicShortId(patient),
         count: 1,
         onScene: patient.status === 'ON_SCENE' ? 1 : 0,
         lastAt: patient.createdAtClient,

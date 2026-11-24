@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fromNotAssessed, NO_SKIPS, toNotAssessed } from './notAssessed.ts'
 import { triageJumpStart } from './jumpstart.ts'
 import { triageStart } from './start.ts'
 import { triage } from './triage.ts'
@@ -96,6 +97,17 @@ describe('JumpSTART with inputs the medic could not assess', () => {
       skip('avpu'),
     )
     expect(result.category).toBe('RED')
+  })
+})
+
+describe('not-assessed serialization', () => {
+  it('round-trips a skip set through the persisted array form', () => {
+    const skipped = toNotAssessed(['respRate', 'radialPulse'] as const)
+    expect(fromNotAssessed(skipped)).toEqual(['respRate', 'radialPulse'])
+  })
+
+  it('treats a missing field as no skips', () => {
+    expect(toNotAssessed(undefined)).toEqual(NO_SKIPS)
   })
 })
 

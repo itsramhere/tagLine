@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { crossCheck } from '../../ai/crossCheck.ts'
 import { routeExtraction } from '../../ai/router.ts'
@@ -28,12 +28,17 @@ import {
   type TriageResult,
 } from '../../triage/types.ts'
 import QuestionCard from './QuestionCard.tsx'
-import { NO_SKIPS, SKIPPABLE, type NotAssessed } from '../../triage/notAssessed.ts'
+import { fromNotAssessed, SKIPPABLE, toNotAssessed, type NotAssessed } from '../../triage/notAssessed.ts'
 import { acceptsAnswer, shortcutAnswer } from './answerKeys.ts'
-import { QUESTIONS } from './questions.ts'
+import { AVPU_LABELS, QUESTIONS } from './questions.ts'
 import ResultCard from './ResultCard.tsx'
+import { answeredKeys, clearAnswer, editableKeys, questionKey, unskip } from './skipAnswers.ts'
 import { ageGroupFor, clockTime, getLocation, jitter, mergeInputs, nextTagNumber } from './tagHelpers.ts'
 import { useSpeechRecognition } from './useSpeech.ts'
+import { getHandsFree } from '../../voice/handsFreeSetting.ts'
+import { useHandsFree } from '../../voice/useHandsFree.ts'
+import HandsFreePanel from './HandsFreePanel.tsx'
+import { spokenQuestion } from './spokenQuestion.ts'
 
 type Step = 'describe' | 'questions' | 'result'
 
@@ -98,6 +103,18 @@ function factRows(
   ]
 }
 
+/** The value shown next to an answered input in the questions step. */
+function answerValue(key: keyof TriageInputs, inputs: TriageInputs): string {
+  const value = inputs[key]
+  if (value === null) return '—'
+  if (typeof value === 'boolean') {
+    return value ? STRINGS.tagFlow.factValues.yes : STRINGS.tagFlow.factValues.no
+  }
+  if (key === 'avpu') return AVPU_LABELS[value as Avpu]
+  const unit = QUESTIONS[key].unit
+  return unit ? `${String(value)} ${unit}` : String(value)
+}
+
 /**
  * Medic tag flow: 3 steps
  * Step 1: Describe (voice mic or text)
@@ -118,13 +135,17 @@ export default function TagPatient() {
   const [tagNumber] = useState(() => existing?.tagNumber ?? nextTagNumber(medic.shortId))
   const [tagTime] = useState(() => clockTime(existing?.createdAtClient ?? Date.now()))
   const [inputs, setInputs] = useState<TriageInputs>(initialInputs)
-  const [notAssessed, setNotAssessed] = useState<NotAssessed>(NO_SKIPS)
+  const [notAssessed, setNotAssessed] = useState<NotAssessed>(() =>
+    toNotAssessed(existing?.notAssessed),
+  )
+  // Set by "Assess now" so the question the medic asked for is the one shown.
+  const [focusKey, setFocusKey] = useState<keyof TriageInputs | null>(null)
   const [result, setResult] = useState<TriageResult>(() =>
-    triage(initialInputs, incident.protocol),
+    triage(initialInputs, incident.protocol, notAssessed),
   )
   const [step, setStep] = useState<Step>(() => {
     if (!existing) return 'describe'
-    return triage(initialInputs, incident.protocol).category ? 'result' : 'questions'
+    return triage(initialInputs, incident.protocol, notAssessed).category ? 'result' : 'questions'
   })
   const [note, setNote] = useState(existing?.note ?? '')
   const [route, setRoute] = useState<InferenceRoute>(existing?.route ?? 'RULES_ONLY')
@@ -144,9 +165,23 @@ export default function TagPatient() {
     setNote((current) => (current ? `${current} ${text}` : text))
   })
 
-  const missingKey = result.missingInputs[0]
+  const missingKey = questionKey(result, focusKey)
   const question = missingKey ? QUESTIONS[missingKey] : null
   const missing = extracted ? result.missingInputs : []
+
+  // Hands-free: the mode is chosen on medic home and read once per tag.
+  const [handsFree] = useState(getHandsFree)
+  const skippable = Boolean(missingKey) && SKIPPABLE.has(missingKey as keyof TriageInputs)
+  const handsFreeState = useHandsFree({
+    active: handsFree && step === 'questions' && question !== null,
+    questionKey: question?.key ?? null,
+    spoken: question ? spokenQuestion(question) : null,
+    target: question
+      ? { kind: question.kind, min: question.min, max: question.max, skippable }
+      : null,
+    // The same paths as the buttons, so their guards still apply.
+    onApply: (parsed) => (parsed.type === 'skip' ? cantAssess() : answer(parsed.value)),
+  })
 
   // Ask for a position while the medic reads the result, not on Confirm.
   useEffect(() => {
@@ -190,6 +225,7 @@ export default function TagPatient() {
       setRoute(extraction.route)
       setAiCategory(extraction.result.aiCategory)
       setExtracted(true)
+      setFocusKey(null)
 
       const next = triage(merged, incident.protocol, notAssessed)
       setResult(next)
@@ -203,9 +239,34 @@ export default function TagPatient() {
     if (!missingKey || !SKIPPABLE.has(missingKey)) return
     const skipped = new Set(notAssessed).add(missingKey)
     setNotAssessed(skipped)
+    setFocusKey(null)
     const nextResult = triage(inputs, incident.protocol, skipped)
     setResult(nextResult)
     if (nextResult.category) setStep('result')
+  }
+
+  /**
+   * Item 3: take back a "Can't assess". The key leaves the skipped set, triage
+   * runs again, and the question is asked once more.
+   */
+  function assessNow(key: keyof TriageInputs) {
+    const nextSkips = unskip(notAssessed, key)
+    setNotAssessed(nextSkips)
+    setFocusKey(key)
+    setResult(triage(inputs, incident.protocol, nextSkips))
+    setStep('questions')
+  }
+
+  /**
+   * Item 3 follow-up: take back an answer. The value is cleared, triage runs
+   * again, and the question is asked once more.
+   */
+  function editAnswer(key: keyof TriageInputs) {
+    const next = clearAnswer(inputs, key)
+    setInputs(next)
+    setFocusKey(key)
+    setResult(triage(next, incident.protocol, notAssessed))
+    setStep('questions')
   }
 
   function answer(value: boolean | number | Avpu) {
@@ -215,6 +276,7 @@ export default function TagPatient() {
     if (!acceptsAnswer(question, value)) return
     const next = { ...inputs, [missingKey]: value } as TriageInputs
     setInputs(next)
+    setFocusKey(null)
 
     const nextResult = triage(next, incident.protocol, notAssessed)
     setResult(nextResult)
@@ -240,10 +302,20 @@ export default function TagPatient() {
           category,
           rulesReasonPath: result.reasonPath,
           inputs,
+          notAssessed: fromNotAssessed(notAssessed),
           aiCategory: aiCategory ?? undefined,
           route,
           needsReview: check.needsReview,
-          history: [...existing.history, { at, category, by: medic.uid }],
+          history: [
+            ...existing.history,
+            {
+              at,
+              category,
+              by: medic.uid,
+              kind: 'TRIAGE',
+              notAssessed: fromNotAssessed(notAssessed),
+            },
+          ],
         })
       } else {
         addPatient({
@@ -251,6 +323,7 @@ export default function TagPatient() {
           category,
           rulesReasonPath: result.reasonPath,
           inputs,
+          notAssessed: fromNotAssessed(notAssessed),
           aiCategory: aiCategory ?? undefined,
           needsReview: check.needsReview,
           note,
@@ -264,7 +337,15 @@ export default function TagPatient() {
           medicId: medic.uid,
           status: 'ON_SCENE',
           createdAtClient: at,
-          history: [{ at, category, by: medic.uid }],
+          history: [
+            {
+              at,
+              category,
+              by: medic.uid,
+              kind: 'TRIAGE',
+              notAssessed: fromNotAssessed(notAssessed),
+            },
+          ],
         })
       }
     }
@@ -295,6 +376,7 @@ export default function TagPatient() {
   }
 
   function handleChangeAnswers() {
+    setFocusKey(null)
     setStep('questions')
   }
 
@@ -352,6 +434,14 @@ export default function TagPatient() {
       <TopBarAction onClick={() => setStep('describe')}>{STRINGS.topBar.back}</TopBarAction>
     ) : undefined
 
+  const answered = answeredKeys(inputs, notAssessed)
+  const editable = useMemo(
+    () => new Set(editableKeys(inputs, incident.protocol, notAssessed)),
+    [inputs, incident.protocol, notAssessed],
+  )
+  const skippedKeys = (Object.keys(QUESTIONS) as (keyof TriageInputs)[]).filter((key) =>
+    notAssessed.has(key),
+  )
   const isChild = inputs.ageYears !== null && inputs.ageYears < CHILD_AGE_CUTOFF_YEARS
   const protocolName =
     incident.protocol === 'START' || !isChild ? STRINGS.protocols.START : STRINGS.protocols.JUMPSTART
@@ -476,6 +566,68 @@ export default function TagPatient() {
                 />
               ) : (
                 <p className="text-[16px] text-muted">{STRINGS.tagFlow.noQuestion}</p>
+              )}
+
+              {handsFree && question && (
+                <HandsFreePanel state={handsFreeState} question={question} skippable={skippable} />
+              )}
+
+              {answered.length > 0 && (
+                <div className="mt-8 border-t border-line pt-4">
+                  <h2 className="mb-2 text-[15px] font-bold text-muted">
+                    {STRINGS.tagFlow.answeredTitle}
+                  </h2>
+                  <ul className="divide-y divide-line">
+                    {answered.map((key) => (
+                      <li key={key} className="flex items-center justify-between gap-4 py-2">
+                        <span className="text-[16px]">{QUESTIONS[key].label}</span>
+                        <span className="flex items-center gap-3">
+                          <span className="text-[15px] text-muted">
+                            {answerValue(key, inputs)}
+                          </span>
+                          {editable.has(key) && (
+                            <button
+                              type="button"
+                              onClick={() => editAnswer(key)}
+                              aria-label={STRINGS.tagFlow.editFor(QUESTIONS[key].label)}
+                              className="cursor-pointer text-[15px] font-semibold underline underline-offset-[3px] hover:text-muted"
+                            >
+                              {STRINGS.tagFlow.edit}
+                            </button>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {skippedKeys.length > 0 && (
+                <div className="mt-8 border-t border-line pt-4">
+                  <h2 className="mb-2 text-[15px] font-bold text-muted">
+                    {STRINGS.tagFlow.notAssessedTitle}
+                  </h2>
+                  <ul className="divide-y divide-line">
+                    {skippedKeys.map((key) => (
+                      <li key={key} className="flex items-center justify-between gap-4 py-2">
+                        <span className="text-[16px]">{QUESTIONS[key].label}</span>
+                        <span className="flex items-center gap-3">
+                          <span className="text-[15px] text-muted">
+                            {STRINGS.tagFlow.notAssessed}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => assessNow(key)}
+                            aria-label={STRINGS.tagFlow.assessNowFor(QUESTIONS[key].label)}
+                            className="cursor-pointer text-[15px] font-semibold underline underline-offset-[3px] hover:text-muted"
+                          >
+                            {STRINGS.tagFlow.assessNow}
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
           )}

@@ -25,20 +25,21 @@ interface SpeechResultEvent {
   readonly results: SpeechResultList
 }
 
-interface SpeechRecognitionLike {
+export interface SpeechRecognitionLike {
   lang: string
   continuous: boolean
   interimResults: boolean
   start(): void
   stop(): void
+  abort(): void
   onresult: ((event: SpeechResultEvent) => void) | null
-  onerror: (() => void) | null
+  onerror: ((event: { error?: string }) => void) | null
   onend: (() => void) | null
 }
 
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike
+export type SpeechRecognitionCtor = new () => SpeechRecognitionLike
 
-function getCtor(): SpeechRecognitionCtor | null {
+export function getCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null
   const scope = window as unknown as {
     SpeechRecognition?: SpeechRecognitionCtor

@@ -24,3 +24,15 @@ export const SKIPPABLE: ReadonlySet<keyof TriageInputs> = new Set<keyof TriageIn
 ])
 
 export const TAG_UP = 'when in doubt, tag up'
+
+/**
+ * The persisted form of a skip set. Arrays cross the localStorage/Firestore
+ * boundary; the rules engine takes a `NotAssessed` set.
+ */
+export function toNotAssessed(keys: readonly (keyof TriageInputs)[] | undefined): NotAssessed {
+  return new Set<keyof TriageInputs>(keys ?? [])
+}
+
+export function fromNotAssessed(notAssessed: NotAssessed): (keyof TriageInputs)[] {
+  return [...notAssessed]
+}

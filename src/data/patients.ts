@@ -46,7 +46,7 @@ export function overrideCategory(id: string, category: Category, by: string): vo
   patchPatient(id, {
     category,
     needsReview: false,
-    history: [...patient.history, { at: Date.now(), category, by }],
+    history: [...patient.history, { at: Date.now(), category, by, kind: 'OVERRIDE' }],
   })
 }
 
