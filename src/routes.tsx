@@ -13,11 +13,22 @@ import PatientList from './views/medic/PatientList.tsx'
  */
 const CommandBoard = lazy(() => import('./views/command/CommandBoard.tsx'))
 
+/** Item 10: the hidden accuracy check pulls in the fixtures; load it on demand. */
+const EvalPage = lazy(() => import('./views/debug/EvalPage.tsx'))
+
 export const router = createBrowserRouter([
   { path: '/', element: <Landing /> },
   { path: '/medic', element: <MedicHome /> },
   { path: '/medic/tag', element: <TagPatient /> },
   { path: '/medic/patients', element: <PatientList /> },
+  {
+    path: '/debug/eval',
+    element: (
+      <Suspense fallback={<BoardLoading />}>
+        <EvalPage />
+      </Suspense>
+    ),
+  },
   {
     path: '/command',
     element: (

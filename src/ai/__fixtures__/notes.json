@@ -1,0 +1,715 @@
+[
+  {
+    "id": "adult-walking-1",
+    "tags": [
+      "adult"
+    ],
+    "note": "Man about 35 walking around the bus, cut on his forehead, talking fine.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 35,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "adult-walking-2",
+    "tags": [
+      "adult"
+    ],
+    "note": "Woman 52 sitting on the kerb. She walked over to us on her own, sore wrist.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 52,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "adult-walking-fast-breathing",
+    "tags": [
+      "adult",
+      "messy"
+    ],
+    "note": "Guy, 25, ambulatory, helping others out of the bus. Breathing 40 a minute from running.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": 40,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 25,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "adult-walking-teen",
+    "tags": [
+      "adult"
+    ],
+    "note": "Walking wounded, 19 year old, coughing from smoke.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 19,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "adult-airway-red",
+    "tags": [
+      "adult",
+      "airway"
+    ],
+    "note": "Man about 40, not walking, not breathing until we repositioned the airway, then he started breathing.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": true,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 40,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-airway-red-elderly",
+    "tags": [
+      "adult",
+      "airway"
+    ],
+    "note": "Man 70, apnoeic on arrival, jaw thrust, took a breath and is now breathing slowly, 12 a minute. Not walking.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": true,
+      "respRate": 12,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 70,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-airway-red-messy",
+    "tags": [
+      "adult",
+      "airway",
+      "messy"
+    ],
+    "note": "um so female maybe uh sixty, not walking, uh not breathing, I tilted her head back and she started breathing, rate looks like uh twenty",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": true,
+      "respRate": 20,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 60,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-airway-black",
+    "tags": [
+      "adult",
+      "airway"
+    ],
+    "note": "Woman in her 60s, 65 I think, not walking, not breathing. Repositioned the airway, still nothing.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 65,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "BLACK"
+  },
+  {
+    "id": "adult-airway-black-pulse",
+    "tags": [
+      "adult",
+      "airway"
+    ],
+    "note": "Elderly woman about 80, not walking, not breathing. We opened her airway twice, no breathing, no pulse.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 80,
+      "pulse": false,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "BLACK"
+  },
+  {
+    "id": "adult-rr-high",
+    "tags": [
+      "adult"
+    ],
+    "note": "Man 28, can't walk, breathing 36 a minute, radial pulse present, cap refill under 2.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 36,
+      "radialPulse": true,
+      "capRefillSec": 2,
+      "followsCommands": null,
+      "ageYears": 28,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-rr-words",
+    "tags": [
+      "adult",
+      "messy"
+    ],
+    "note": "man thirty-five, can't walk, breathing thirty-two a minute",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 32,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 35,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-rr-fast-messy",
+    "tags": [
+      "adult",
+      "messy"
+    ],
+    "note": "Guy, thirty-ish, can't stand, breathing fast, I counted thirty-eight. Pulse at the wrist is there, cap refill two, following my commands.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 38,
+      "radialPulse": true,
+      "capRefillSec": 2,
+      "followsCommands": true,
+      "ageYears": 30,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-no-radial",
+    "tags": [
+      "adult"
+    ],
+    "note": "Woman about 45, can't walk, breathing 24 a minute, no radial pulse.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 24,
+      "radialPulse": false,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 45,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-cap-refill",
+    "tags": [
+      "adult"
+    ],
+    "note": "Male 50, can't walk, resp 22, radial pulse present, cap refill 3 seconds.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 22,
+      "radialPulse": true,
+      "capRefillSec": 3,
+      "followsCommands": null,
+      "ageYears": 50,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-no-commands",
+    "tags": [
+      "adult"
+    ],
+    "note": "Man 33, not walking, breathing 20 a minute, radial pulse there, cap refill 1 second, does not follow commands, just groans.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 20,
+      "radialPulse": true,
+      "capRefillSec": 1,
+      "followsCommands": false,
+      "ageYears": 33,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "adult-yellow-leg",
+    "tags": [
+      "adult"
+    ],
+    "note": "Woman 41, can't walk, breathing 18, strong radial pulse, cap refill 2 seconds, follows commands. Broken leg.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 18,
+      "radialPulse": true,
+      "capRefillSec": 2,
+      "followsCommands": true,
+      "ageYears": 41,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "adult-yellow-chest",
+    "tags": [
+      "adult"
+    ],
+    "note": "Male approximately 60, unable to walk, 26 breaths a minute, radial good, cap refill about 1 second, obeys commands. Chest bruising.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 26,
+      "radialPulse": true,
+      "capRefillSec": 1,
+      "followsCommands": true,
+      "ageYears": 60,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "adult-yellow-rr-boundary",
+    "tags": [
+      "adult"
+    ],
+    "note": "Adult 38, can't walk, respiratory rate exactly 30, radial pulse present, cap refill 2 seconds, follows commands.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 30,
+      "radialPulse": true,
+      "capRefillSec": 2,
+      "followsCommands": true,
+      "ageYears": 38,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "age-8-is-adult",
+    "tags": [
+      "adult",
+      "child"
+    ],
+    "note": "Kid, 8 years old, can't walk, breathing 25, radial pulse present, cap refill 1, follows commands.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 25,
+      "radialPulse": true,
+      "capRefillSec": 1,
+      "followsCommands": true,
+      "ageYears": 8,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "missing-age",
+    "tags": [
+      "adult",
+      "missing"
+    ],
+    "note": "Adult male, not walking, breathing.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": null,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  },
+  {
+    "id": "missing-walk",
+    "tags": [
+      "adult",
+      "missing"
+    ],
+    "note": "Woman around 50. Breathing about 20 a minute.",
+    "inputs": {
+      "canWalk": null,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 20,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 50,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  },
+  {
+    "id": "missing-everything",
+    "tags": [
+      "adult",
+      "missing"
+    ],
+    "note": "Bad leg injury, bleeding a lot. An adult.",
+    "inputs": {
+      "canWalk": null,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": null,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  },
+  {
+    "id": "missing-rate-messy",
+    "tags": [
+      "adult",
+      "missing",
+      "messy"
+    ],
+    "note": "uh male maybe forty, uh can't walk, breathing yeah breathing, rate uh I didn't count it",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 40,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  },
+  {
+    "id": "child-walking",
+    "tags": [
+      "child"
+    ],
+    "note": "Boy about 6 walking with his mum, scraped knee.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 6,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "child-rr-low",
+    "tags": [
+      "child"
+    ],
+    "note": "Girl 5, can't walk, breathing 10 a minute, pulse present, cap refill 1, alert.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 10,
+      "radialPulse": null,
+      "capRefillSec": 1,
+      "followsCommands": null,
+      "ageYears": 5,
+      "pulse": true,
+      "avpu": "A",
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "child-rr-high",
+    "tags": [
+      "child"
+    ],
+    "note": "Child about 4, not walking, breathing 55 a minute, pulse present.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 55,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 4,
+      "pulse": true,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "child-airway-red",
+    "tags": [
+      "child",
+      "airway"
+    ],
+    "note": "Boy 3, not breathing. Opened the airway and he gasped and is now breathing. Can't walk.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": true,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 3,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "child-rescue-breaths-red",
+    "tags": [
+      "child",
+      "airway"
+    ],
+    "note": "Child 6, not walking, not breathing, airway open and nothing, there is a pulse. After five rescue breaths she started breathing.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 6,
+      "pulse": true,
+      "avpu": null,
+      "breathingAfterRescueBreaths": true
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "child-rescue-breaths-black",
+    "tags": [
+      "child",
+      "airway"
+    ],
+    "note": "Girl 7, can't walk, not breathing. Airway opened, still not breathing, pulse present. Five rescue breaths, nothing.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 7,
+      "pulse": true,
+      "avpu": null,
+      "breathingAfterRescueBreaths": false
+    },
+    "expectedCategory": "BLACK"
+  },
+  {
+    "id": "child-no-pulse-black",
+    "tags": [
+      "child",
+      "airway"
+    ],
+    "note": "Toddler about 2, not walking, no breathing after the airway manoeuvre, no pulse.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 2,
+      "pulse": false,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "BLACK"
+  },
+  {
+    "id": "child-avpu-pain",
+    "tags": [
+      "child"
+    ],
+    "note": "Boy 5, can't walk, breathing 30, pulse present, cap refill 2, only responds to pain.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 30,
+      "radialPulse": null,
+      "capRefillSec": 2,
+      "followsCommands": null,
+      "ageYears": 5,
+      "pulse": true,
+      "avpu": "P",
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "child-yellow-arm",
+    "tags": [
+      "child"
+    ],
+    "note": "Girl about 7, not walking, breathing 28 a minute, pulse present, cap refill 1 second, alert. Arm fracture.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 28,
+      "radialPulse": null,
+      "capRefillSec": 1,
+      "followsCommands": null,
+      "ageYears": 7,
+      "pulse": true,
+      "avpu": "A",
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "child-missing-avpu",
+    "tags": [
+      "child",
+      "missing"
+    ],
+    "note": "Boy 6, can't walk, breathing 22, pulse present, cap refill 2.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 22,
+      "radialPulse": null,
+      "capRefillSec": 2,
+      "followsCommands": null,
+      "ageYears": 6,
+      "pulse": true,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  }
+]

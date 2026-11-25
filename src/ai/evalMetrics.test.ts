@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest'
+import {
+  median,
+  summarise,
+  toMarkdown,
+  type EvalOutcome,
+  type FixtureNote,
+} from './evalMetrics.ts'
+import { FIXTURE_NOTES } from './fixtures.ts'
+import { triage } from '../triage/triage.ts'
+import { EMPTY_INPUTS, type TriageInputs } from '../triage/types.ts'
+
+describe('fixtures', () => {
+  it('has about thirty notes with unique ids', () => {
+    expect(FIXTURE_NOTES.length).toBeGreaterThanOrEqual(30)
+    expect(new Set(FIXTURE_NOTES.map((f) => f.id)).size).toBe(FIXTURE_NOTES.length)
+  })
+
+  it('covers every category, adults and children, airway, missing info and messy dictation', () => {
+    const categories = new Set(FIXTURE_NOTES.map((f) => f.expectedCategory))
+    expect(categories).toEqual(new Set(['RED', 'YELLOW', 'GREEN', 'BLACK', null]))
+    const tags = new Set(FIXTURE_NOTES.flatMap((f) => f.tags))
+    for (const tag of ['adult', 'child', 'airway', 'missing', 'messy']) {
+      expect(tags.has(tag)).toBe(true)
+    }
+  })
+
+  it.each(FIXTURE_NOTES.map((f) => [f.id, f] as const))(
+    '%s: labelled inputs give the expected category',
+    (_id, fixture) => {
+      expect(triage(fixture.inputs, 'JUMPSTART_AUTO').category).toBe(fixture.expectedCategory)
+    },
+  )
+
+  it('labels every input field explicitly', () => {
+    for (const fixture of FIXTURE_NOTES) {
+      expect(Object.keys(fixture.inputs).sort()).toEqual(Object.keys(EMPTY_INPUTS).sort())
+    }
+  })
+})
+
+const fixture = (id: string, inputs: Partial<TriageInputs>, expectedCategory: FixtureNote['expectedCategory']): FixtureNote => ({
+  id,
+  tags: [],
+  note: '',
+  inputs: { ...EMPTY_INPUTS, ...inputs },
+  expectedCategory,
+})
+
+const ok = (
+  id: string,
+  inputs: Partial<TriageInputs>,
+  extra: Partial<Extract<EvalOutcome, { ok: true }>> = {},
+): EvalOutcome => ({
+  id,
+  ok: true,
+  inputs: { ...EMPTY_INPUTS, ...inputs },
+  aiCategory: null,
+  route: 'ON_DEVICE',
+  latencyMs: 100,
+  ...extra,
+})
+
+describe('median', () => {
+  it('handles odd, even and empty', () => {
+    expect(median([3, 1, 2])).toBe(2)
+    expect(median([4, 1, 2, 3])).toBe(2.5)
+    expect(median([])).toBeNull()
+  })
+})
+
+describe('summarise', () => {
+  const walking = fixture('a', { canWalk: true, ageYears: 30 }, 'GREEN')
+  const red = fixture('b', { canWalk: false, breathing: true, respRate: 36, ageYears: 30 }, 'RED')
+
+  it('scores a perfect run', () => {
+    const summary = summarise(
+      [walking, red],
+      [ok('a', walking.inputs), ok('b', red.inputs)],
+    )
+    expect(summary.fieldsCorrect).toBe(summary.fieldsTotal)
+    expect(summary.fieldsTotal).toBe(22)
+    expect(summary.fabricated + summary.missed + summary.wrong).toBe(0)
+    expect(summary.categoryAgree).toBe(2)
+    expect(summary.reviewFlagged).toBe(0)
+    expect(summary.reviewEligible).toBe(2)
+  })
+
+  it('splits errors into fabricated, missed and wrong', () => {
+    const summary = summarise(
+      [red],
+      [
+        ok('b', {
+          canWalk: false,
+          breathing: true,
+          respRate: 20, // wrong
+          ageYears: null, // missed
+          pulse: true, // fabricated
+        }),
+      ],
+    )
+    expect(summary.wrong).toBe(1)
+    expect(summary.missed).toBe(1)
+    expect(summary.fabricated).toBe(1)
+    expect(summary.fieldsCorrect).toBe(11 - 3)
+  })
+
+  it('counts a missing-info note as agreeing when both sides need more answers', () => {
+    const missing = fixture('m', { canWalk: false, breathing: true }, null)
+    const summary = summarise([missing], [ok('m', missing.inputs)])
+    expect(summary.categoryAgree).toBe(1)
+    expect(summary.reviewEligible).toBe(0)
+  })
+
+  it('counts a category disagreement', () => {
+    const summary = summarise([red], [ok('b', { ...red.inputs, respRate: 20, radialPulse: true, capRefillSec: 1, followsCommands: true })])
+    expect(summary.categoryAgree).toBe(0)
+  })
+
+  it('flags review when the AI reading differs from the rules', () => {
+    const summary = summarise([walking], [ok('a', walking.inputs, { aiCategory: 'RED' })])
+    expect(summary.reviewFlagged).toBe(1)
+    expect(summary.reviewEligible).toBe(1)
+  })
+
+  it('does not flag when the AI abstains', () => {
+    const summary = summarise([walking], [ok('a', walking.inputs, { aiCategory: null })])
+    expect(summary.reviewFlagged).toBe(0)
+  })
+
+  it('leaves failed and missing outcomes out of the figures', () => {
+    const summary = summarise(
+      [walking, red],
+      [{ id: 'a', ok: false, error: 'boom' }],
+    )
+    expect(summary.failed).toBe(2)
+    expect(summary.fieldsTotal).toBe(0)
+    expect(summary.categoryTotal).toBe(0)
+  })
+
+  it('takes the median latency per route', () => {
+    const summary = summarise(
+      [walking, red],
+      [
+        ok('a', walking.inputs, { route: 'CLOUD', latencyMs: 900 }),
+        ok('b', red.inputs, { route: 'CLOUD', latencyMs: 700 }),
+      ],
+    )
+    expect(summary.medianLatencyMs).toEqual({ CLOUD: 800 })
+    expect(summary.routeCounts).toEqual({ CLOUD: 2 })
+  })
+})
+
+describe('toMarkdown', () => {
+  it('renders one row per run with dashes where there is no data', () => {
+    const summary = summarise([], [])
+    const markdown = toMarkdown([{ label: 'Cloud only', summary }])
+    const lines = markdown.split('\n')
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toContain('Field accuracy')
+    expect(lines[2]).toContain('Cloud only')
+    expect(lines[2]).toContain('—')
+  })
+
+  it('formats percentages and latency', () => {
+    const f = fixture('a', { canWalk: true, ageYears: 30 }, 'GREEN')
+    const summary = summarise([f], [ok('a', f.inputs, { latencyMs: 250 })])
+    const row = toMarkdown([{ label: 'On-device', summary }]).split('\n')[2]
+    expect(row).toContain('100.0% (11/11)')
+    expect(row).toContain('250 ms (n=1)')
+  })
+})

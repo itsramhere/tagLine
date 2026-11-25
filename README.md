@@ -16,6 +16,22 @@ Tagline has two parts:
 2. **Command board.** Live counts, a map of coloured pins, a review queue, and a cloud-generated
    transport plan. It fills up automatically as soon as any medic's connection comes back.
 
+**Features**
+
+- **Voice or text tagging.** Describe the patient, get a protocol-assigned tag and the reason path.
+- **Hands-free mode.** For medics in gloves: a toggle on the medic home screen makes the app read
+  each follow-up question aloud and listen for a spoken answer ("yes", "twenty-four", "alert",
+  "skip"). It shows what it heard and gives a 2-second window to cancel before applying it.
+  Anything ambiguous is ignored, and the buttons always work.
+- **Can't assess.** A medic can skip a measurement they can't take (no watch, cold fingers). The
+  protocol then tags up, and the tag records what was skipped.
+- **Re-check reminders.** RED patients are due for reassessment after 15 minutes and YELLOW after
+  30 (Remote Config `retriage_red_min` / `retriage_yellow_min`). Overdue patients are listed on the
+  medic home screen, sit at the top of the command table, and get a dashed ring on the map. A
+  commander's category override does not restart the clock; only a medic's reassessment does.
+- **Accuracy check.** A hidden `/debug/eval` page measures the extraction against 33 labelled
+  notes. See [Measured accuracy](#measured-accuracy).
+
 > **Safety:** Tagline is decision support, not a diagnostic device. A deterministic START/JumpSTART
 > rules engine assigns every category. The AI only *extracts* observations from the medic's note
 > and *cross-checks* the result. When the AI and the rules disagree, the patient is flagged for
@@ -75,6 +91,40 @@ cloud Gemini automatically and shows the ☁ badge.
 
 On `/command`, **Load Route 9 demo** adds 25 fictional patients. All data in this project is
 fictional.
+
+## Measured accuracy
+
+How well does the extraction step turn a medic's note into structured inputs? The check uses 33
+fictional field notes in [`src/ai/__fixtures__/notes.json`](src/ai/__fixtures__/notes.json): adults
+and children, every category, airway repositioning, missing information and messy dictation. Each
+note has hand-labelled inputs and the category the rules engine must give for them. A unit test
+checks that every label agrees with the rules engine.
+
+To run it:
+
+1. Use desktop Chrome with Gemini Nano ready (see [Try it](#try-it)), online, with the app
+   configured for your Firebase project (`npm run dev` works).
+2. Open `/debug/eval` (it is not linked from anywhere) and click **Run evaluation**. It runs every
+   note twice: once preferring on-device, once cloud-only (66 model calls). To stay inside the
+   free-tier rate limit it leaves 4 s between cloud calls and retries rate-limited ones after 5,
+   10 and 20 s, so expect several minutes; the page shows the time left. Waits are not counted in
+   latency. Tick **Only run the on-device row** to skip the cloud-only run. Check the **Failed**
+   column and the failure list before using the numbers.
+3. If the page warns that no note ran on-device, prepare offline AI on `/medic` and run again.
+4. Click **Copy as Markdown** and paste the result below.
+
+| Run | Notes | Failed | Field accuracy | Fabricated | Missed | Wrong | Category agreement | Review flagged | Median latency, on-device | Median latency, cloud |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Prefer on-device (Gemini Nano) | | | | | | | | | | |
+| Cloud only | | | | | | | | | | |
+
+- **Field accuracy:** share of the 11 input fields per note that match the label (null matches null).
+- **Fabricated / Missed / Wrong:** the note did not say it but the model gave a value / the note
+  said it but the model returned null / both had a value and they differed.
+- **Category agreement:** the rules engine's tag for the extracted inputs equals the expected tag.
+  A note that is missing information expects "no tag yet".
+- **Review flagged:** among notes where the rules decided a tag, how often the AI's own reading
+  disagreed and would send the patient to the review queue.
 
 ## Run locally
 
