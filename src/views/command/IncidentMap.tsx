@@ -108,6 +108,11 @@ function PatientMarker({ patient, icon }: PatientMarkerProps) {
           <div className="text-[13px] text-muted">
             {patient.rulesReasonPath.at(-1) ?? STRINGS.tagFlow.noPath}
           </div>
+          {patient.injuries.length > 0 && (
+            <div className="text-[13px] text-muted">
+              {STRINGS.command.injuries(patient.injuries)}
+            </div>
+          )}
           {patient.notAssessed && patient.notAssessed.length > 0 && (
             <div className="text-[13px] text-muted">
               <div className="font-semibold">

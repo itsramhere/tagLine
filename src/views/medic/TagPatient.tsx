@@ -148,6 +148,7 @@ export default function TagPatient() {
     return triage(initialInputs, incident.protocol, notAssessed).category ? 'result' : 'questions'
   })
   const [note, setNote] = useState(existing?.note ?? '')
+  const [injuries, setInjuries] = useState<string[]>(existing?.injuries ?? [])
   const [route, setRoute] = useState<InferenceRoute>(existing?.route ?? 'RULES_ONLY')
   const [latencyMs, setLatencyMs] = useState<number | undefined>(undefined)
   const [aiCategory, setAiCategory] = useState<Category | null>(existing?.aiCategory ?? null)
@@ -224,6 +225,7 @@ export default function TagPatient() {
       setInputs(merged)
       setRoute(extraction.route)
       setAiCategory(extraction.result.aiCategory)
+      if (extraction.route !== 'RULES_ONLY') setInjuries(extraction.result.injuries)
       setExtracted(true)
       setFocusKey(null)
 
@@ -303,6 +305,7 @@ export default function TagPatient() {
           rulesReasonPath: result.reasonPath,
           inputs,
           notAssessed: fromNotAssessed(notAssessed),
+          injuries,
           aiCategory: aiCategory ?? undefined,
           route,
           needsReview: check.needsReview,
@@ -327,7 +330,7 @@ export default function TagPatient() {
           aiCategory: aiCategory ?? undefined,
           needsReview: check.needsReview,
           note,
-          injuries: [],
+          injuries,
           ageGroup: ageGroupFor(inputs.ageYears),
           route,
           // The position was requested when the result appeared; if it is not

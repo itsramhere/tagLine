@@ -1,5 +1,5 @@
 import { DEMO_INCIDENT } from './incidents.ts'
-import { insertPatient, listPatients } from './localStore.ts'
+import { insertPatient, listPatients, patchPatient } from './localStore.ts'
 import { toNotAssessed } from '../triage/notAssessed.ts'
 import { triage } from '../triage/triage.ts'
 import {
@@ -296,6 +296,7 @@ export function buildDemoPatients(now: number = Date.now()): Omit<Patient, 'id'>
       medicId,
       status: 'ON_SCENE',
       createdAtClient,
+      demoSeededAt: now,
       history: [
         {
           at: createdAtClient,
@@ -312,6 +313,38 @@ export function buildDemoPatients(now: number = Date.now()): Omit<Patient, 'id'>
 export interface SeedResult {
   seeded: number
   skipped: boolean
+}
+
+/** Leave recent seeds untouched, including during demo recordings. */
+export const DEMO_REFRESH_THRESHOLD_MS = 30 * 60_000
+
+/** Refresh stale demo clocks after loading patients, leaving user tags alone. */
+export function refreshDemoIncident(now: number = Date.now()): void {
+  const demoPatients = listPatients().filter((patient) =>
+    MEDICS.some((medicId) => patient.medicId === medicId),
+  )
+  if (demoPatients.length === 0) return
+
+  // Older saved demos have no baseline. Their deterministic tag/medic pair
+  // identifies the original seed age, even when only some casualties remain.
+  const templates = buildDemoPatients(0)
+  for (const patient of demoPatients) {
+    const template = templates.find(
+      (candidate) =>
+        candidate.tagNumber === patient.tagNumber && candidate.medicId === patient.medicId,
+    )
+    const seededAt =
+      patient.demoSeededAt ??
+      (template ? patient.createdAtClient - template.createdAtClient : undefined)
+    if (seededAt === undefined) continue
+    const offset = now - seededAt
+    if (offset <= DEMO_REFRESH_THRESHOLD_MS) continue
+    patchPatient(patient.id, {
+      createdAtClient: patient.createdAtClient + offset,
+      history: patient.history.map((entry) => ({ ...entry, at: entry.at + offset })),
+      demoSeededAt: now,
+    })
+  }
 }
 
 /**

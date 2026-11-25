@@ -10,6 +10,7 @@ import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import '@fontsource/ibm-plex-mono/600.css'
 import App from './App.tsx'
+import './data/demoClock.ts'
 import './index.css'
 
 // Firebase: Remote Config + sign-in + offline Firestore sync. Lazy so a build

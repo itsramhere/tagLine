@@ -275,6 +275,7 @@ export const STRINGS = {
     needsAttention: 'Needs attention',
     aiDisagrees: 'AI disagrees',
     notAssessedCount: (n: number) => `${n} not assessed`,
+    injuries: (items: string[]) => `Injuries: ${items.join(', ')}`,
     overdueRecheckLabel: 'Overdue re-check',
     overdueRecheckCount: (n: number) => `${n} overdue re-check${n === 1 ? '' : 's'}`,
     overdueRecheckHint: 'Re-check now',

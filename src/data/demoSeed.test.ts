@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_INCIDENT } from './incidents.ts'
-import { buildDemoPatients, DEMO_PATIENT_COUNT, seedDemoIncident } from './demoSeed.ts'
+import {
+  buildDemoPatients,
+  DEMO_PATIENT_COUNT,
+  DEMO_REFRESH_THRESHOLD_MS,
+  seedDemoIncident,
+} from './demoSeed.ts'
 import { clearPatients, listPatients } from './localStore.ts'
-import { CATEGORY_ORDER, type Category } from '../triage/types.ts'
+import { CATEGORY_ORDER, type Category, type Patient } from '../triage/types.ts'
 import { dueForRetriage } from '../triage/retriage.ts'
 
 const NOW = 1_700_000_000_000
@@ -117,5 +122,148 @@ describe('seedDemoIncident', () => {
     seedDemoIncident({ now: NOW })
     expect(seedDemoIncident({ now: NOW, force: true })).toEqual({ seeded: 25, skipped: false })
     expect(listPatients()).toHaveLength(50)
+  })
+})
+
+describe('demo clock on patient load', () => {
+  let store: typeof import('./localStore.ts')
+  const mirrorPatch = vi.fn()
+  const offset = 30 * 60 * 60 * 1000
+  const later = NOW + offset
+
+  function storedDemoPatients(legacy = false): Patient[] {
+    return buildDemoPatients(NOW).map((patient, index) => {
+      const stored = {
+        ...patient,
+        id: `demo-${index}`,
+        createdAt: patient.createdAtClient + 1000,
+      }
+      if (legacy) delete stored.demoSeededAt
+      return stored
+    })
+  }
+
+  beforeEach(async () => {
+    const values = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    })
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    vi.resetModules()
+    store = await import('./localStore.ts')
+    await import('./demoClock.ts')
+    mirrorPatch.mockClear()
+    store.setRemoteMirror({ insert: vi.fn(), patch: mirrorPatch, clear: vi.fn() })
+    expect(mirrorPatch).not.toHaveBeenCalled()
+  })
+
+  afterEach(() => {
+    store.setRemoteMirror(null)
+    store.clearPatients()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('refreshes a legacy seed arriving in the first snapshot after 30 hours', () => {
+    expect(store.listPatients()).toEqual([])
+    const before = storedDemoPatients(true)
+    const first = before[0]
+    first.history.push({
+      at: first.createdAtClient + 2000,
+      category: first.category,
+      by: 'commander',
+      kind: 'OVERRIDE',
+    })
+    vi.setSystemTime(later)
+    store.applyRemotePatients(before)
+    const refreshed = store.listPatients()
+
+    expect(refreshed).toHaveLength(25)
+    expect(mirrorPatch).toHaveBeenCalledTimes(25)
+    for (const [index, patient] of refreshed.entries()) {
+      const original = before[index]
+      const patch = {
+        createdAtClient: original.createdAtClient + offset,
+        history: original.history.map((entry) => ({ ...entry, at: entry.at + offset })),
+        demoSeededAt: later,
+      }
+      expect(patient).toEqual({ ...original, ...patch })
+      expect(mirrorPatch).toHaveBeenNthCalledWith(index + 1, patient.id, patch)
+      expect(patient.createdAt).toBe(original.createdAt)
+    }
+    const overdue = refreshed.filter((patient) => dueForRetriage(patient, later).due)
+    expect(overdue).toHaveLength(3)
+    expect(overdue.filter((patient) => patient.category === 'RED')).toHaveLength(2)
+    expect(overdue.filter((patient) => patient.category === 'YELLOW')).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem('tagline.patients.v1')!)).toEqual(
+      JSON.parse(JSON.stringify(refreshed)),
+    )
+  })
+
+  it.each([false, true])('leaves a 10-minute-old seed untouched (legacy: %s)', (legacy) => {
+    const patients = storedDemoPatients(legacy)
+    vi.setSystemTime(NOW + 10 * 60_000)
+    store.applyRemotePatients(patients)
+
+    expect(store.listPatients()).toEqual(patients)
+    expect(mirrorPatch).not.toHaveBeenCalled()
+  })
+
+  it('refreshes only after the 30-minute threshold', () => {
+    const patients = storedDemoPatients()
+    expect(DEMO_REFRESH_THRESHOLD_MS).toBe(30 * 60_000)
+    vi.setSystemTime(NOW + DEMO_REFRESH_THRESHOLD_MS)
+    store.applyRemotePatients(patients)
+    expect(mirrorPatch).not.toHaveBeenCalled()
+
+    vi.setSystemTime(NOW + DEMO_REFRESH_THRESHOLD_MS + 1)
+    store.applyRemotePatients(patients)
+    expect(mirrorPatch).toHaveBeenCalledTimes(25)
+  })
+
+  it('does not patch again when the refreshed snapshot comes back', () => {
+    vi.setSystemTime(later)
+    store.applyRemotePatients(storedDemoPatients())
+    const refreshed = store.listPatients()
+    expect(mirrorPatch).toHaveBeenCalledTimes(25)
+    mirrorPatch.mockClear()
+
+    store.applyRemotePatients(refreshed)
+    expect(store.listPatients()).toEqual(refreshed)
+    expect(mirrorPatch).not.toHaveBeenCalled()
+  })
+
+  it('preserves user patients even with a demo tag number and baseline', () => {
+    const demo = storedDemoPatients()
+    const userPatient = { ...demo[0], id: 'user-patient', medicId: 'local-medic' }
+    vi.setSystemTime(later)
+    store.applyRemotePatients([...demo, userPatient])
+
+    expect(store.findPatient(userPatient.id)).toEqual(userPatient)
+    expect(mirrorPatch).toHaveBeenCalledTimes(25)
+    expect(mirrorPatch.mock.calls.some(([id]) => id === userPatient.id)).toBe(false)
+  })
+
+  it('refreshes persisted patients once at startup without Firebase', async () => {
+    const before = storedDemoPatients()
+    localStorage.setItem('tagline.patients.v1', JSON.stringify(before))
+    vi.setSystemTime(later)
+    vi.resetModules()
+    const reloadedStore = await import('./localStore.ts')
+    await import('./demoClock.ts')
+
+    expect(reloadedStore.listPatients()).toEqual(
+      before.map((patient) => ({
+        ...patient,
+        createdAtClient: patient.createdAtClient + offset,
+        history: patient.history.map((entry) => ({ ...entry, at: entry.at + offset })),
+        demoSeededAt: later,
+      })),
+    )
+    expect(
+      reloadedStore.listPatients().filter((patient) => dueForRetriage(patient, later).due),
+    ).toHaveLength(3)
   })
 })

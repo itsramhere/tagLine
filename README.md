@@ -11,8 +11,11 @@ is blind: it doesn't know how many patients there are, how bad they are, or wher
 
 Tagline has two parts:
 
-1. **Medic app.** Describe a patient by voice or text and get a triage tag in about 5 seconds,
-   **with no network at all**. Gemini Nano runs in Chrome on the laptop itself.
+1. **Medic app.** Describe a patient by voice or text, then confirm the protocol-assigned tag.
+   Cloud extraction typically takes a few seconds (median about 3 s in our evaluation run).
+   Prepared Gemini Nano can extract typed notes on the device offline. The yes/no buttons work
+   instantly with no AI at all. Chrome's speech recognition needs a network; typing and the
+   buttons always work offline.
 2. **Command board.** Live counts, a map of coloured pins, a review queue, and a cloud-generated
    transport plan. It fills up automatically as soon as any medic's connection comes back.
 
@@ -22,7 +25,8 @@ Tagline has two parts:
 - **Hands-free mode.** For medics in gloves: a toggle on the medic home screen makes the app read
   each follow-up question aloud and listen for a spoken answer ("yes", "twenty-four", "alert",
   "skip"). It shows what it heard and gives a 2-second window to cancel before applying it.
-  Anything ambiguous is ignored, and the buttons always work.
+  Anything ambiguous is ignored. Hands-free mode turns itself off offline; typing and the
+  buttons always work.
 - **Can't assess.** A medic can skip a measurement they can't take (no watch, cold fingers). The
   protocol then tags up, and the tag records what was skipped.
 - **Re-check reminders.** RED patients are due for reassessment after 15 minutes and YELLOW after
@@ -43,7 +47,7 @@ Tagline has two parts:
 
 | Task | Inference mode | Why it runs there |
 | --- | --- | --- |
-| Note → structured triage inputs | `InferenceMode.PREFER_ON_DEVICE` (Gemini Nano in Chrome, cloud fallback) | Works with no network; patient notes never leave the device; low latency |
+| Note → structured triage inputs | `InferenceMode.PREFER_ON_DEVICE` (Gemini Nano in Chrome, cloud fallback) | On-device extraction works offline and keeps the note on the device; on cloud fallback, the note is sent to Gemini in the cloud |
 | Transport plan (patients → hospitals) | `InferenceMode.ONLY_IN_CLOUD` | Needs the whole incident and the hospital list, and the command post is online |
 | Situation report (SITREP) | `InferenceMode.ONLY_IN_CLOUD` | Long-form reasoning over every patient |
 
@@ -86,7 +90,7 @@ cloud Gemini automatically and shows the ☁ badge.
 1. In `chrome://flags`, set `#prompt-api` to **Enabled** (optionally also
    `#force-high-performance-gpu`), then relaunch Chrome.
 2. Open `/medic` and click **Prepare offline AI**. The model downloads once.
-3. Turn Wi-Fi off and tag a patient. The badge shows **⚡ On-device**.
+3. Turn Wi-Fi off and type a patient note, then tag the patient. The badge shows **⚡ On-device**.
 4. Turn Wi-Fi back on and watch the pin appear on `/command` in a second window.
 
 On `/command`, **Load Route 9 demo** adds 25 fictional patients. All data in this project is

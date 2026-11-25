@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCtor, type SpeechRecognitionLike } from '../views/medic/useSpeech.ts'
 import { parseAnswer, type ParsedAnswer, type ParseTarget } from './parseAnswer.ts'
+import { finalTranscript } from './transcript.ts'
 
 /**
  * Hands-free answering for one question at a time: read it aloud, listen once,
@@ -137,10 +138,9 @@ export function useHandsFree({
         // A result that lands while the app is talking is its own voice, or
         // an echo of it. Drop it.
         if (stale() || speakingRef.current) return
-        let text = ''
-        for (let index = event.resultIndex; index < event.results.length; index += 1) {
-          text += event.results[index][0].transcript
-        }
+        const text = finalTranscript(event.results)
+        // Only interim results so far: wait for the final one.
+        if (!text) return
         const current = targetRef.current
         const parsed = current ? parseAnswer(text, current) : null
         if (!parsed) {

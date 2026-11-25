@@ -112,6 +112,8 @@ export interface Patient {
   hospitalId?: string
   createdAtClient: number
   createdAt?: number
+  /** Demo clock baseline, persisted so only stale seeded casualties move on load. */
+  demoSeededAt?: number
   history: PatientHistoryEntry[]
 }
 

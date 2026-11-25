@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { finalTranscript, newWords } from '../../voice/transcript.ts'
 
 /**
  * Web Speech API wrapper. Typing always works; voice is a shortcut that may be
@@ -56,6 +57,19 @@ export interface SpeechState {
   stop: () => void
 }
 
+/** Stops a recogniser so none of its late events reach the page. */
+function detach(recognition: SpeechRecognitionLike | null): void {
+  if (!recognition) return
+  recognition.onresult = null
+  recognition.onerror = null
+  recognition.onend = null
+  try {
+    recognition.abort()
+  } catch {
+    // Already stopped.
+  }
+}
+
 export function useSpeechRecognition(onTranscript: (text: string) => void): SpeechState {
   const [listening, setListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,33 +88,52 @@ export function useSpeechRecognition(onTranscript: (text: string) => void): Spee
       return
     }
 
+    // A second tap must not leave the first recogniser writing too.
+    detach(recognitionRef.current)
+
     const recognition = new Ctor()
     recognition.lang = 'en-US'
     recognition.continuous = false
     recognition.interimResults = false
+    // What this session already added to the note. Each event carries the
+    // whole result list, so only the new words are passed on.
+    let sent = ''
     recognition.onresult = (event) => {
-      let text = ''
-      for (let index = event.resultIndex; index < event.results.length; index += 1) {
-        text += event.results[index][0].transcript
-      }
-      const trimmed = text.trim()
-      if (trimmed) onTranscript(trimmed)
+      if (recognitionRef.current !== recognition) return
+      const text = finalTranscript(event.results)
+      const added = newWords(sent, text)
+      if (!added) return
+      sent = text
+      onTranscript(added)
     }
-    recognition.onerror = () => {
-      setError('Could not hear that. Type instead.')
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return
+      // Stopping on purpose is not a failure.
+      if (event.error !== 'aborted') setError('Could not hear that. Type instead.')
       setListening(false)
     }
-    recognition.onend = () => setListening(false)
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return
+      recognitionRef.current = null
+      setListening(false)
+    }
 
     recognitionRef.current = recognition
     setError(null)
     setListening(true)
-    recognition.start()
+    try {
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setListening(false)
+      setError('Could not hear that. Type instead.')
+    }
   }, [onTranscript])
 
   useEffect(() => {
     return () => {
-      recognitionRef.current?.stop()
+      detach(recognitionRef.current)
+      recognitionRef.current = null
     }
   }, [])
 
