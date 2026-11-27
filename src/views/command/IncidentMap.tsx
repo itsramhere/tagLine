@@ -76,9 +76,10 @@ function FitToPatients({ patients }: { patients: Patient[] }) {
 interface PatientMarkerProps {
   patient: Patient
   icon: L.DivIcon
+  onOpenHandoff: (id: string) => void
 }
 
-function PatientMarker({ patient, icon }: PatientMarkerProps) {
+function PatientMarker({ patient, icon, onOpenHandoff }: PatientMarkerProps) {
   const markerRef = useRef<L.Marker>(null)
   const label = `${patient.tagNumber} · ${STRINGS.categories[patient.category]}`
 
@@ -131,23 +132,40 @@ function PatientMarker({ patient, icon }: PatientMarkerProps) {
               : STRINGS.command.statusOnScene}{' '}
             · {STRINGS.routes.readBy[patient.route]}
           </div>
-          {patient.status === 'ON_SCENE' && (
+          {patient.relayedVia === 'QR' && (
+            <div className="text-[13px] text-muted">{STRINGS.relay.receivedByQr}</div>
+          )}
+          <div className="mt-1 flex flex-wrap gap-2">
+            {patient.status === 'ON_SCENE' && (
+              <button
+                type="button"
+                onClick={() => markTransported(patient.id)}
+                className="h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
+                aria-label={STRINGS.command.markTransported(patient.tagNumber)}
+              >
+                {STRINGS.command.transportAction}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => markTransported(patient.id)}
-              className="mt-1 h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
-              aria-label={STRINGS.command.markTransported(patient.tagNumber)}
+              onClick={() => onOpenHandoff(patient.id)}
+              className="h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
+              aria-label={STRINGS.command.handoffFor(patient.tagNumber)}
             >
-              {STRINGS.command.transportAction}
+              {STRINGS.command.handoffAction}
             </button>
-          )}
+          </div>
         </div>
       </Popup>
     </Marker>
   )
 }
 
-export default function IncidentMap() {
+export interface IncidentMapProps {
+  onOpenHandoff: (id: string) => void
+}
+
+export default function IncidentMap({ onOpenHandoff }: IncidentMapProps) {
   const incident = getIncident()
   const patients = usePatients()
   const config = getRetriageConfig()
@@ -186,6 +204,7 @@ export default function IncidentMap() {
               now - patient.createdAtClient < 10000,
               dueForRetriage(patient, now, config).due,
             )}
+            onOpenHandoff={onOpenHandoff}
           />
         ))}
       </MapContainer>

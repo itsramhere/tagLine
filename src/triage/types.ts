@@ -23,6 +23,16 @@ export type PatientStatus = 'ON_SCENE' | 'TRANSPORTED'
 
 export type PlanKind = 'DISTRIBUTION' | 'SITREP'
 
+export interface Handoff {
+  situation: string  // who and when: age group, tag time, medic, time since tagged
+  findings: string   // what was observed: inputs in plain words, injuries
+  triage: string     // ALWAYS built by code from the rules result, never by the model
+  concerns: string   // not-assessed items, review flag, things to watch
+  route: InferenceRoute
+  latencyMs: number
+  at: number         // Date.now() when written
+}
+
 /**
  * Raw observations. `null` means "unknown" — the UI must prompt the medic for
  * any null field the algorithm needs before a category can be assigned.
@@ -115,6 +125,9 @@ export interface Patient {
   /** Demo clock baseline, persisted so only stale seeded casualties move on load. */
   demoSeededAt?: number
   history: PatientHistoryEntry[]
+  handoff?: Handoff
+  relayedVia?: 'QR'
+  relayedAt?: number
 }
 
 export interface Incident {

@@ -1,4 +1,4 @@
-import type { Category, Patient } from '../triage/types.ts'
+import type { Category, Handoff, Patient } from '../triage/types.ts'
 import { findPatient, insertPatient, listPatients, patchPatient, subscribePatients } from './localStore.ts'
 
 /**
@@ -50,6 +50,36 @@ export function overrideCategory(id: string, category: Category, by: string): vo
   })
 }
 
+const inFlightHandoffs = new Map<string, Promise<Handoff | null>>()
+
+export function prepareHandoff(id: string): Promise<Handoff | null> {
+  const existing = inFlightHandoffs.get(id)
+  if (existing) return existing
+
+  const run = (async (): Promise<Handoff | null> => {
+    try {
+      const patient = findPatient(id)
+      if (!patient) return null
+      const { routeHandoff } = await import('../ai/router.ts')
+      const handoff = await routeHandoff(patient)
+      patchPatient(id, { handoff })
+      return handoff
+    } catch (error) {
+      console.warn('[tagline] handoff failed', error)
+      return null
+    } finally {
+      inFlightHandoffs.delete(id)
+    }
+  })()
+
+  inFlightHandoffs.set(id, run)
+  return run
+}
+
 export function markTransported(id: string, hospitalId?: string): void {
   patchPatient(id, { status: 'TRANSPORTED', ...(hospitalId ? { hospitalId } : {}) })
+  const patient = findPatient(id)
+  if (patient && !patient.handoff) {
+    void prepareHandoff(id)
+  }
 }

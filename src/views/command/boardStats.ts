@@ -1,3 +1,4 @@
+import { isDemoPatient } from '../../data/demoIds.ts'
 import { medicShortId } from '../../triage/medicShortId.ts'
 import { CATEGORY_ORDER, type Category, type InferenceRoute, type Patient } from '../../triage/types.ts'
 
@@ -52,6 +53,22 @@ export interface RouteStats {
  * Percentages use the largest-remainder method so three rounded values never
  * add up to 99 or 101 on screen.
  */
+export interface BoardRouteStats extends RouteStats {
+  /** True when the figures come from the demo seed because no medic has tagged yet. */
+  seeded: boolean
+}
+
+/**
+ * Routing for the board footer. Only tags made by medics count, because the
+ * seed's routes are written by hand, not measured. With no real tags yet the
+ * seeded figures are shown, flagged so the panel can label them.
+ */
+export function boardRouteStats(patients: readonly Patient[]): BoardRouteStats {
+  const real = patients.filter((patient) => !isDemoPatient(patient))
+  if (real.length > 0 || patients.length === 0) return { ...routeStats(real), seeded: false }
+  return { ...routeStats(patients), seeded: true }
+}
+
 export function routeStats(patients: readonly Patient[]): RouteStats {
   const counts: Record<InferenceRoute, number> = { ON_DEVICE: 0, CLOUD: 0, RULES_ONLY: 0 }
   for (const patient of patients) counts[patient.route] += 1

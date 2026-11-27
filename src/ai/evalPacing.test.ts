@@ -17,6 +17,18 @@ describe('isRateLimitError', () => {
     expect(isRateLimitError({ customErrorData: { status: 429 } })).toBe(true)
   })
 
+  it('also retries temporary overload (500/503, "high demand")', () => {
+    expect(
+      isRateLimitError(
+        new Error(
+          'AI: Error fetching from https://example/models/x:generateContent: [500 ] This model is currently experiencing high demand. (AI/fetch-error)',
+        ),
+      ),
+    ).toBe(true)
+    expect(isRateLimitError(new Error('[503 Service Unavailable]'))).toBe(true)
+    expect(isRateLimitError({ customErrorData: { status: 503 } })).toBe(true)
+  })
+
   it('leaves other errors alone', () => {
     expect(isRateLimitError(new Error('On-device model did not return JSON.'))).toBe(false)
     expect(isRateLimitError(new Error('took 4290 ms'))).toBe(false)

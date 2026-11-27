@@ -1,8 +1,9 @@
 import { getOnDeviceAvailability } from './capability.ts'
 import { extractInputs, type ExtractionResult } from './extractInputs.ts'
+import { fallbackHandoff, writeHandoff } from './handoff.ts'
 import type { AiCallResult } from './models.ts'
 import { getConfig } from '../firebase/remoteConfig.ts'
-import { EMPTY_INPUTS, type InferenceRoute } from '../triage/types.ts'
+import { EMPTY_INPUTS, type Handoff, type InferenceRoute, type Patient } from '../triage/types.ts'
 
 /**
  * Every AI call goes through here and records where it ran.
@@ -15,7 +16,7 @@ import { EMPTY_INPUTS, type InferenceRoute } from '../triage/types.ts'
  * Tagging must never block on AI, so a failure is a downgrade, not an error.
  */
 
-export type AiTask = 'extractInputs' | 'distributionPlan' | 'sitrep'
+export type AiTask = 'extractInputs' | 'handoff' | 'distributionPlan' | 'sitrep'
 
 export interface RoutingLogEntry {
   task: AiTask
@@ -91,5 +92,39 @@ export async function routeExtraction(note: string): Promise<AiCallResult<Extrac
     const latencyMs = Math.round(now() - started)
     recordRoute({ task: 'extractInputs', route: 'RULES_ONLY', latencyMs, at: Date.now() })
     return { result: EMPTY_EXTRACTION, route: 'RULES_ONLY', latencyMs }
+  }
+}
+
+export async function routeHandoff(patient: Patient): Promise<Handoff> {
+  const started = now()
+
+  try {
+    const online = typeof navigator === 'undefined' ? true : navigator.onLine
+    const onDeviceAvailable = (await getOnDeviceAvailability()) === 'available'
+    const onDeviceEnabled = getConfig().ondevice_enabled
+
+    const route = decideRoute({
+      online,
+      onDeviceAvailable,
+      onDeviceEnabled,
+    })
+
+    if (route === 'RULES_ONLY') {
+      const at = Date.now()
+      recordRoute({ task: 'handoff', route, latencyMs: 0, at })
+      return { ...fallbackHandoff(patient, at), route, latencyMs: 0, at }
+    }
+
+    const call = await writeHandoff(patient, { cloudOnly: !onDeviceEnabled })
+    const latencyMs = Math.round(now() - started)
+    const at = Date.now()
+    recordRoute({ task: 'handoff', route: call.route, latencyMs, at })
+    return { ...call.handoff, route: call.route, latencyMs, at }
+  } catch (error) {
+    console.warn('[tagline] handoff failed, falling back to template', error)
+    const latencyMs = Math.round(now() - started)
+    const at = Date.now()
+    recordRoute({ task: 'handoff', route: 'RULES_ONLY', latencyMs, at })
+    return { ...fallbackHandoff(patient, at), route: 'RULES_ONLY', latencyMs, at }
   }
 }

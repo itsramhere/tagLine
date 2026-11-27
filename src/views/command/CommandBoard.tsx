@@ -8,12 +8,14 @@ import { STRINGS } from '../../strings.ts'
 import { forceNightTheme } from '../../styles/theme.ts'
 import type { Patient } from '../../triage/types.ts'
 import AttentionRail from './AttentionRail.tsx'
-import { countPatients, routeStats } from './boardStats.ts'
+import { boardRouteStats, countPatients } from './boardStats.ts'
 import CountsBar from './CountsBar.tsx'
 import DemoControls from './DemoControls.tsx'
+import HandoffPanel from './HandoffPanel.tsx'
 import IncidentMap from './IncidentMap.tsx'
 import PatientTable from './PatientTable.tsx'
 import PlanPanel from './PlanPanel.tsx'
+import ScanPanel from './ScanPanel.tsx'
 
 type BoardView = 'map' | 'table'
 
@@ -33,6 +35,8 @@ export default function CommandBoard() {
 
   const [boardView, setBoardView] = useState<BoardView>(getInitialBoardView)
   const [isPlanOpen, setIsPlanOpen] = useState(false)
+  const [isScanOpen, setIsScanOpen] = useState(false)
+  const [handoffPatientId, setHandoffPatientId] = useState<string | null>(null)
 
   // /command is always night mode
   useEffect(() => {
@@ -90,7 +94,7 @@ export default function CommandBoard() {
     return () => window.clearInterval(interval)
   }, [announce])
 
-  const stats = routeStats(patients)
+  const stats = boardRouteStats(patients)
   const counts = countPatients(patients)
 
   return (
@@ -107,6 +111,9 @@ export default function CommandBoard() {
         backTo="/"
         actions={
           <>
+            <TopBarAction onClick={() => setIsScanOpen(true)}>
+              {STRINGS.command.scanTag}
+            </TopBarAction>
             <TopBarAction onClick={() => setIsPlanOpen(true)}>
               {STRINGS.command.transportPlan}
             </TopBarAction>
@@ -159,7 +166,11 @@ export default function CommandBoard() {
           className="mt-3 grid min-h-[420px] flex-1 grid-cols-1 border border-line lg:grid-cols-[minmax(0,1fr)_320px]"
         >
           <div className="min-h-0">
-            {boardView === 'map' ? <IncidentMap /> : <PatientTable />}
+            {boardView === 'map' ? (
+              <IncidentMap onOpenHandoff={setHandoffPatientId} />
+            ) : (
+              <PatientTable onOpenHandoff={setHandoffPatientId} />
+            )}
           </div>
           <AttentionRail />
         </div>
@@ -171,11 +182,17 @@ export default function CommandBoard() {
               cloud: stats.counts.CLOUD,
               rules: stats.counts.RULES_ONLY,
             }}
+            seeded={stats.seeded}
           />
         </footer>
       </main>
 
+      <ScanPanel isOpen={isScanOpen} onClose={() => setIsScanOpen(false)} />
       <PlanPanel isOpen={isPlanOpen} onClose={() => setIsPlanOpen(false)} />
+      <HandoffPanel
+        patientId={handoffPatientId}
+        onClose={() => setHandoffPatientId(null)}
+      />
     </div>
   )
 }

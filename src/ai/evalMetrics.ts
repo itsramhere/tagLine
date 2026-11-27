@@ -58,12 +58,27 @@ export interface EvalSummary {
   wrong: number
   categoryAgree: number
   categoryTotal: number
+  /**
+   * Notes where a tag was expected and the rules decided one from the
+   * extracted inputs: the base for under- and over-triage.
+   */
+  triageDecided: number
+  /** Tagged with lower treatment priority than expected (e.g. should be RED, got YELLOW). */
+  underTriage: number
+  /** Tagged with higher treatment priority than expected. */
+  overTriage: number
   /** Notes whose extracted inputs decide a category and whose AI reading disagrees. */
   reviewFlagged: number
   reviewEligible: number
   routeCounts: Partial<Record<EvalRoute, number>>
   medianLatencyMs: Partial<Record<EvalRoute, number>>
 }
+
+/**
+ * Treatment priority, highest first. BLACK is lowest: a patient who should be
+ * RED but is tagged BLACK gets no treatment, so that counts as under-triage.
+ */
+const PRIORITY: Record<Category, number> = { RED: 3, YELLOW: 2, GREEN: 1, BLACK: 0 }
 
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null
@@ -87,6 +102,9 @@ export function summarise(
     wrong: 0,
     categoryAgree: 0,
     categoryTotal: 0,
+    triageDecided: 0,
+    underTriage: 0,
+    overTriage: 0,
     reviewFlagged: 0,
     reviewEligible: 0,
     routeCounts: {},
@@ -115,6 +133,14 @@ export function summarise(
     const rules = triage(outcome.inputs, 'JUMPSTART_AUTO')
     summary.categoryTotal += 1
     if (rules.category === fixture.expectedCategory) summary.categoryAgree += 1
+    // A note the rules can't decide yet makes the app ask the medic, so it is
+    // not a tag and counts as neither under- nor over-triage.
+    if (rules.category !== null && fixture.expectedCategory !== null) {
+      summary.triageDecided += 1
+      const diff = PRIORITY[rules.category] - PRIORITY[fixture.expectedCategory]
+      if (diff < 0) summary.underTriage += 1
+      else if (diff > 0) summary.overTriage += 1
+    }
 
     if (rules.category !== null) {
       summary.reviewEligible += 1
@@ -154,8 +180,8 @@ function latency(summary: EvalSummary, route: EvalRoute): string {
 /** The results table, ready to paste into the README. */
 export function toMarkdown(runs: readonly EvalRun[]): string {
   const header =
-    '| Run | Notes | Failed | Field accuracy | Fabricated | Missed | Wrong | Category agreement | Review flagged | Median latency, on-device | Median latency, cloud |'
-  const divider = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+    '| Run | Notes | Failed | Field accuracy | Fabricated | Missed | Wrong | Category agreement | Under-triage | Over-triage | Review flagged | Median latency, on-device | Median latency, cloud |'
+  const divider = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
   const rows = runs.map(({ label, summary: s }) =>
     [
       label,
@@ -166,6 +192,8 @@ export function toMarkdown(runs: readonly EvalRun[]): string {
       s.missed,
       s.wrong,
       percent(s.categoryAgree, s.categoryTotal),
+      `${s.underTriage}/${s.triageDecided}`,
+      `${s.overTriage}/${s.triageDecided}`,
       percent(s.reviewFlagged, s.reviewEligible),
       latency(s, 'ON_DEVICE'),
       latency(s, 'CLOUD'),

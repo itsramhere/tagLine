@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_INPUTS, type Category, type InferenceRoute, type Patient } from '../../triage/types.ts'
-import { countPatients, medicSummaries, reviewPatients, routeStats } from './boardStats.ts'
+import {
+  boardRouteStats,
+  countPatients,
+  medicSummaries,
+  reviewPatients,
+  routeStats,
+} from './boardStats.ts'
 
 function patient(overrides: Partial<Patient> = {}): Patient {
   return {
@@ -125,5 +131,41 @@ describe('medicSummaries', () => {
 
   it('is empty with no patients', () => {
     expect(medicSummaries([])).toEqual([])
+  })
+})
+
+describe('boardRouteStats', () => {
+  const seeded = (route: InferenceRoute) =>
+    patient({ route, medicId: 'demo-medic-1', demoSeededAt: 1 })
+
+  it('counts only tags made by medics when there are any', () => {
+    const stats = boardRouteStats([
+      seeded('ON_DEVICE'),
+      seeded('ON_DEVICE'),
+      seeded('ON_DEVICE'),
+      patient({ route: 'CLOUD', medicId: 'uid-1' }),
+    ])
+    expect(stats.seeded).toBe(false)
+    expect(stats.total).toBe(1)
+    expect(stats.percentages.CLOUD).toBe(100)
+  })
+
+  it('treats a legacy seed without demoSeededAt as demo data', () => {
+    const stats = boardRouteStats([
+      patient({ route: 'ON_DEVICE', medicId: 'demo-medic-2' }),
+      patient({ route: 'RULES_ONLY', medicId: 'uid-1' }),
+    ])
+    expect(stats.total).toBe(1)
+    expect(stats.counts.RULES_ONLY).toBe(1)
+  })
+
+  it('falls back to the seeded figures, flagged, when no medic has tagged', () => {
+    const stats = boardRouteStats([seeded('ON_DEVICE'), seeded('CLOUD')])
+    expect(stats.seeded).toBe(true)
+    expect(stats.total).toBe(2)
+  })
+
+  it('is empty and unflagged with no patients', () => {
+    expect(boardRouteStats([])).toMatchObject({ total: 0, seeded: false })
   })
 })

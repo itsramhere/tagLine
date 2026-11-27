@@ -238,6 +238,8 @@ export default function EvalPage() {
                     'Missed',
                     'Wrong',
                     'Category agreement',
+                    'Under-triage',
+                    'Over-triage',
                     'Review flagged',
                     'Median ms, on-device',
                     'Median ms, cloud',
@@ -260,6 +262,8 @@ export default function EvalPage() {
                     <td className="mono px-3 py-2">{s.missed}</td>
                     <td className="mono px-3 py-2">{s.wrong}</td>
                     <td className="mono px-3 py-2">{pct(s.categoryAgree, s.categoryTotal)}</td>
+                    <td className="mono px-3 py-2">{`${s.underTriage}/${s.triageDecided}`}</td>
+                    <td className="mono px-3 py-2">{`${s.overTriage}/${s.triageDecided}`}</td>
                     <td className="mono px-3 py-2">{pct(s.reviewFlagged, s.reviewEligible)}</td>
                     <td className="mono px-3 py-2">
                       {s.medianLatencyMs.ON_DEVICE !== undefined
@@ -311,7 +315,10 @@ export default function EvalPage() {
             Field accuracy counts all 11 input fields per note. Fabricated: the note did not say it
             but the model supplied a value. Missed: the note said it and the model returned null.
             Category agreement compares the rules engine's tag for the extracted inputs with the
-            expected tag. Review flagged: the AI's own reading differed from the rules, among notes
+            expected tag. Under-triage: the tag has lower treatment priority than expected (for
+            example, should be Immediate but tagged Delayed), the error that costs lives;
+            over-triage is the reverse. Both count only notes where the rules decided a tag. Review
+            flagged: the AI's own reading differed from the rules, among notes
             where the rules decided a tag.
           </p>
         </section>

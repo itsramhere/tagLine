@@ -1,5 +1,29 @@
-import { describe, expect, it } from 'vitest'
-import { decideRoute } from './router.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EMPTY_INPUTS, type Patient } from '../triage/types.ts'
+import { decideRoute, routeHandoff } from './router.ts'
+import * as capability from './capability.ts'
+import * as remoteConfig from '../firebase/remoteConfig.ts'
+import * as handoffModule from './handoff.ts'
+
+function samplePatient(): Patient {
+  return {
+    id: 'p-1',
+    tagNumber: 'M2-007',
+    category: 'RED',
+    rulesReasonPath: ['Not walking', 'RR 34 > 30 → RED'],
+    inputs: { ...EMPTY_INPUTS, canWalk: false, respRate: 34 },
+    needsReview: false,
+    note: 'Adult male, RR 34.',
+    injuries: [],
+    ageGroup: 'adult',
+    route: 'RULES_ONLY',
+    location: { lat: 37.77, lng: -122.41 },
+    medicId: 'medic-2',
+    status: 'ON_SCENE',
+    createdAtClient: Date.now() - 10 * 60_000,
+    history: [{ at: Date.now() - 10 * 60_000, category: 'RED', by: 'medic-2', kind: 'TRIAGE' }],
+  }
+}
 
 describe('decideRoute', () => {
   it('prefers the on-device model when it is available and enabled', () => {
@@ -36,5 +60,61 @@ describe('decideRoute', () => {
     expect(decideRoute({ online: false, onDeviceAvailable: true, onDeviceEnabled: false })).toBe(
       'RULES_ONLY',
     )
+  })
+})
+
+describe('routeHandoff', () => {
+  beforeEach(() => {
+    vi.spyOn(remoteConfig, 'getConfig').mockReturnValue({
+      ...remoteConfig.REMOTE_CONFIG_DEFAULTS,
+      ondevice_enabled: true,
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('returns the deterministic fallback with route RULES_ONLY when offline with no on-device model', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    vi.spyOn(capability, 'getOnDeviceAvailability').mockResolvedValue('unavailable')
+    const writeSpy = vi.spyOn(handoffModule, 'writeHandoff')
+
+    const patient = samplePatient()
+    const result = await routeHandoff(patient)
+
+    expect(writeSpy).not.toHaveBeenCalled()
+    expect(result.route).toBe('RULES_ONLY')
+    expect(result.latencyMs).toBe(0)
+    expect(result.situation).toContain('M2-007')
+    expect(result.triage).toContain('Immediate (RED) by protocol')
+  })
+
+  it('falls back to RULES_ONLY without rejecting when writeHandoff throws', async () => {
+    vi.stubGlobal('navigator', { onLine: true })
+    vi.spyOn(capability, 'getOnDeviceAvailability').mockResolvedValue('available')
+    vi.spyOn(handoffModule, 'writeHandoff').mockRejectedValue(new Error('model failure'))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const patient = samplePatient()
+    const result = await routeHandoff(patient)
+
+    expect(result.route).toBe('RULES_ONLY')
+    expect(result.situation).toContain('M2-007')
+    expect(result.triage).toContain('Immediate (RED) by protocol')
+  })
+
+  it('resolves to fallback with route RULES_ONLY when getOnDeviceAvailability rejects', async () => {
+    vi.stubGlobal('navigator', { onLine: true })
+    vi.spyOn(capability, 'getOnDeviceAvailability').mockRejectedValue(new Error('probe failed'))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const patient = samplePatient()
+    const result = await routeHandoff(patient)
+
+    expect(result.route).toBe('RULES_ONLY')
+    expect(result.situation).toContain('M2-007')
+    expect(result.triage).toContain('Immediate (RED) by protocol')
   })
 })

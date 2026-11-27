@@ -1,3 +1,4 @@
+import { DEMO_MEDIC_IDS } from './demoIds.ts'
 import { DEMO_INCIDENT } from './incidents.ts'
 import { insertPatient, listPatients, patchPatient } from './localStore.ts'
 import { toNotAssessed } from '../triage/notAssessed.ts'
@@ -221,7 +222,7 @@ const GREEN: Spec[] = GREEN_NOTES.map(({ note, injuries, ageYears }) => ({
   inputs: inputs({ canWalk: true, ageYears }),
 }))
 
-const MEDICS = ['demo-medic-1', 'demo-medic-2', 'demo-medic-3', 'demo-medic-4'] as const
+const MEDICS = DEMO_MEDIC_IDS
 const SHORT_IDS = ['M1', 'M2', 'M3', 'M4'] as const
 
 /** Deterministic PRNG so the demo looks the same every time it is seeded. */

@@ -55,6 +55,11 @@ export default function MedicHome() {
 
   useEffect(() => subscribePending(setQueued), [])
 
+  // Prefetch the QR handover route so it works immediately if the medic goes offline.
+  useEffect(() => {
+    void import('./HandoverPage.tsx')
+  }, [])
+
   useEffect(() => {
     void getOnDeviceAvailability().then((avail) => {
       if (avail === 'available') {
@@ -152,8 +157,9 @@ export default function MedicHome() {
             </ul>
           )}
 
-          <div className="mt-auto pt-8">
+          <div className="mt-auto flex flex-wrap gap-3 pt-8">
             <LinkButton to="/medic/patients">{STRINGS.medicHome.allPatients}</LinkButton>
+            <LinkButton to="/medic/handover">{STRINGS.medicHome.handoverByQr}</LinkButton>
           </div>
         </main>
 

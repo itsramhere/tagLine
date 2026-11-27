@@ -12,12 +12,28 @@ is blind: it doesn't know how many patients there are, how bad they are, or wher
 Tagline has two parts:
 
 1. **Medic app.** Describe a patient by voice or text, then confirm the protocol-assigned tag.
-   Cloud extraction typically takes a few seconds (median about 3 s in our evaluation run).
-   Prepared Gemini Nano can extract typed notes on the device offline. The yes/no buttons work
+   Extraction takes a median of 2.5 s in the cloud and 5.0 s on Gemini Nano, with no
+   under-triage on either path in our [accuracy check](#measured-accuracy). Prepared Gemini Nano can extract typed notes on the device offline. The yes/no buttons work
    instantly with no AI at all. Chrome's speech recognition needs a network; typing and the
    buttons always work offline.
 2. **Command board.** Live counts, a map of coloured pins, a review queue, and a cloud-generated
    transport plan. It fills up automatically as soon as any medic's connection comes back.
+
+**What it's for.** One patient, one tag, at the scene, in seconds. Children are triaged with
+JumpSTART, every tag has a re-check timer, and a review flag goes up when the AI's reading and the
+protocol disagree. It is built for the first hour of an incident, not for reporting over days.
+
+**Who runs it, on what.** Gemini Nano on the web needs desktop Chrome, so the on-device path is
+for a laptop or Chromebook at the casualty collection point, in the command vehicle or in an
+ambulance, where a medic or scribe tags the patients in front of them. Medics on phones use the
+same app: cloud extraction while there is any signal, the rules-only yes/no flow when there is
+none, and their tags sync to the board when they reconnect.
+
+**Why the AI doesn't pick the tag.** When GPT-4 was asked to assign START categories directly to
+391 simulated disaster patients it was right 63.9% of the time, overtriaged about a third, and its
+authors judged it insufficient for disaster triage (Franc et al., *JMIR* 2024,
+[doi:10.2196/55648](https://doi.org/10.2196/55648)). Tagline asks the model only what the medic
+observed; the protocol decides.
 
 **Features**
 
@@ -34,7 +50,8 @@ Tagline has two parts:
   medic home screen, sit at the top of the command table, and get a dashed ring on the map. A
   commander's category override does not restart the clock; only a medic's reassessment does.
 - **Accuracy check.** A hidden `/debug/eval` page measures the extraction against 33 labelled
-  notes. See [Measured accuracy](#measured-accuracy).
+  notes. Result: no under-triage on Gemini Nano or in the cloud. See
+  [Measured accuracy](#measured-accuracy).
 
 > **Safety:** Tagline is decision support, not a diagnostic device. A deterministic START/JumpSTART
 > rules engine assigns every category. The AI only *extracts* observations from the medic's note
@@ -117,16 +134,36 @@ To run it:
 3. If the page warns that no note ran on-device, prepare offline AI on `/medic` and run again.
 4. Click **Copy as Markdown** and paste the result below.
 
-| Run | Notes | Failed | Field accuracy | Fabricated | Missed | Wrong | Category agreement | Review flagged | Median latency, on-device | Median latency, cloud |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Prefer on-device (Gemini Nano) | | | | | | | | | | |
-| Cloud only | | | | | | | | | | |
+| Run | Notes | Failed | Field accuracy | Fabricated | Missed | Wrong | Category agreement | Under-triage | Over-triage | Review flagged | Median latency, on-device | Median latency, cloud |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Prefer on-device (Gemini Nano) | 33 | 0 | 94.5% (343/363) | 7 | 9 | 4 | 75.8% (25/33) | 0/22 | 2/22 | 36.4% (8/22) | 4960 ms (n=33) | — |
+| Cloud only | 33 | 0 | 97.8% (355/363) | 8 | 0 | 0 | 100.0% (33/33) | 0/28 | 0/28 | 7.1% (2/28) | — | 2459 ms (n=33) |
+
+Measured on 2026-11-26 in desktop Chrome on a laptop (RTX 4050), all 33 on-device calls served by
+Gemini Nano, cloud calls by the app's configured Gemini model.
+
+**What the numbers mean**
+
+- **No under-triage on either path.** No patient who should be RED was tagged lower, and no tag
+  had a lower priority than expected.
+- **Cloud:** every one of the 33 notes produced the expected tag (or, for notes missing
+  information, no tag yet), with a median of 2.5 s.
+- **Gemini Nano:** of the 28 notes that should produce a tag, 20 got the right one at once. In 6,
+  Nano left a field it should have read as null, so the rules could not decide yet and the app
+  asks the medic that question: the safe way to fail. 2 were over-triaged (tagged more urgent),
+  the safe direction. Median 5.0 s, on the device, with no network needed.
+- **Review flags:** Nano's own reading of the category disagrees with the rules more often than
+  the cloud's (36% against 7%), so on-device tags send more patients to the review queue. The
+  flag only asks a human to look; it never changes a tag.
 
 - **Field accuracy:** share of the 11 input fields per note that match the label (null matches null).
 - **Fabricated / Missed / Wrong:** the note did not say it but the model gave a value / the note
   said it but the model returned null / both had a value and they differed.
 - **Category agreement:** the rules engine's tag for the extracted inputs equals the expected tag.
   A note that is missing information expects "no tag yet".
+- **Under-triage / Over-triage:** among notes where a tag was expected and the rules decided one,
+  how many got a lower / higher treatment priority than expected (RED > YELLOW > GREEN > BLACK).
+  Under-triage, such as a RED patient tagged YELLOW, is the error that costs lives.
 - **Review flagged:** among notes where the rules decided a tag, how often the AI's own reading
   disagreed and would send the patient to the review queue.
 

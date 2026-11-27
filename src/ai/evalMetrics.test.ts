@@ -170,3 +170,39 @@ describe('toMarkdown', () => {
     expect(row).toContain('250 ms (n=1)')
   })
 })
+
+describe('under- and over-triage', () => {
+  // Adult, not walking, breathing 34/min: RED by START.
+  const red = fixture('red', { canWalk: false, breathing: true, respRate: 34, ageYears: 40 }, 'RED')
+  // Adult walking: GREEN.
+  const green = fixture('green', { canWalk: true, ageYears: 40 }, 'GREEN')
+
+  it('counts a should-be-RED patient tagged lower as under-triage', () => {
+    // The model missed the rate and said the patient walks: GREEN.
+    const summary = summarise([red], [ok('red', { canWalk: true, ageYears: 40 })])
+    expect(summary).toMatchObject({ triageDecided: 1, underTriage: 1, overTriage: 0 })
+  })
+
+  it('counts a should-be-GREEN patient tagged higher as over-triage', () => {
+    const summary = summarise([green], [ok('green', red.inputs)])
+    expect(summary).toMatchObject({ triageDecided: 1, underTriage: 0, overTriage: 1 })
+  })
+
+  it('counts RED tagged BLACK as under-triage', () => {
+    const black = { canWalk: false, breathing: false, breathingAfterAirway: false, ageYears: 40 }
+    const summary = summarise([red], [ok('red', black)])
+    expect(summary.underTriage).toBe(1)
+  })
+
+  it('leaves out notes the rules cannot decide yet', () => {
+    const summary = summarise([red], [ok('red', { canWalk: false, ageYears: 40 })])
+    expect(summary).toMatchObject({ triageDecided: 0, underTriage: 0, overTriage: 0 })
+  })
+
+  it('shows both counts in the Markdown table', () => {
+    const summary = summarise([red, green], [ok('red', red.inputs), ok('green', red.inputs)])
+    const [header, , row] = toMarkdown([{ label: 'Cloud', summary }]).split('\n')
+    expect(header).toContain('| Under-triage | Over-triage |')
+    expect(row).toContain('| 0/2 | 1/2 |')
+  })
+})

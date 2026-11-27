@@ -113,6 +113,10 @@ export function getPendingCount(): number {
   return pendingIds.size
 }
 
+export function isPendingSync(patient: Patient): boolean {
+  return pendingIds.has(patient.id) || patient.createdAt === undefined
+}
+
 export function subscribePending(listener: (count: number) => void): () => void {
   pendingListeners.add(listener)
   listener(pendingIds.size)

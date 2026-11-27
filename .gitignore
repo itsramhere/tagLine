@@ -44,3 +44,6 @@ VIDEO_SCRIPT.md
 
 # Design and planning docs (local only)
 docs/
+
+# Claude <-> Antigravity hydrogen bridge (plans, fixes, reports)
+.hydrogen/

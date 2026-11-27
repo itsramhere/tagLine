@@ -8,6 +8,8 @@ export interface RouteCounts {
 
 export interface StackedRouteBarProps {
   counts: RouteCounts
+  /** The figures come from the demo seed, not from tags medics made. */
+  seeded?: boolean
   className?: string
 }
 
@@ -21,7 +23,11 @@ const FILLS = {
  * "Where the AI ran" — a 10px bar plus the same numbers in words. The bar is
  * decorative; the legend is the accessible content.
  */
-export default function StackedRouteBar({ counts, className = '' }: StackedRouteBarProps) {
+export default function StackedRouteBar({
+  counts,
+  seeded = false,
+  className = '',
+}: StackedRouteBarProps) {
   const { onDevice, cloud, rules } = counts
   const total = onDevice + cloud + rules
 
@@ -33,7 +39,12 @@ export default function StackedRouteBar({ counts, className = '' }: StackedRoute
     <div
       className={`grid grid-cols-[auto_1fr_auto] items-center gap-[18px] border-t border-line px-5 py-2.5 text-[15px] ${className}`}
     >
-      <span className="font-bold">{STRINGS.command.whereAiRan}</span>
+      <span>
+        <span className="font-bold">{STRINGS.command.whereAiRan}</span>{' '}
+        <span className="text-muted">
+          {seeded ? STRINGS.command.routeBasisSeeded : STRINGS.command.routeBasisLive(total)}
+        </span>
+      </span>
 
       <div className="flex h-2.5 w-full" aria-hidden="true">
         {total > 0 ? (
@@ -55,7 +66,7 @@ export default function StackedRouteBar({ counts, className = '' }: StackedRoute
 
       <div className="flex gap-[18px] text-muted">
         <span>
-          {STRINGS.routes.legendDevice} <b className="mono text-text">{devicePct}%</b>
+          {STRINGS.command.legendOnDevice} <b className="mono text-text">{devicePct}%</b>
         </span>
         <span>
           {STRINGS.routes.legendCloud} <b className="mono text-text">{cloudPct}%</b>

@@ -50,7 +50,11 @@ function SortButton({ column, label, sortCol, sortDir, onSort }: SortButtonProps
   )
 }
 
-export default function PatientTable() {
+export interface PatientTableProps {
+  onOpenHandoff: (id: string) => void
+}
+
+export default function PatientTable({ onOpenHandoff }: PatientTableProps) {
   const patients = usePatients()
   const now = useNow()
   const config = getRetriageConfig()
@@ -175,22 +179,37 @@ export default function PatientTable() {
                   </td>
                   <td className="px-4 py-3 text-[14px] text-muted">
                     {formatRelativeTime(patient.createdAtClient)}
+                    {patient.relayedVia === 'QR' && (
+                      <span className="block text-[12px] text-muted">
+                        {STRINGS.relay.receivedByQr}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
-                    {patient.status === 'TRANSPORTED' ? (
-                      <span className="text-[14px] text-muted">
-                        {STRINGS.command.statusTransported}
-                      </span>
-                    ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {patient.status === 'TRANSPORTED' ? (
+                        <span className="text-[14px] text-muted">
+                          {STRINGS.command.statusTransported}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => markTransported(patient.id)}
+                          className="h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
+                          aria-label={STRINGS.command.markTransported(patient.tagNumber)}
+                        >
+                          {STRINGS.command.statusOnScene} → {STRINGS.command.transportAction}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => markTransported(patient.id)}
+                        onClick={() => onOpenHandoff(patient.id)}
                         className="h-8 cursor-pointer border border-line2 px-2.5 text-[13px] font-bold hover:bg-raise"
-                        aria-label={STRINGS.command.markTransported(patient.tagNumber)}
+                        aria-label={STRINGS.command.handoffFor(patient.tagNumber)}
                       >
-                        {STRINGS.command.statusOnScene} → {STRINGS.command.transportAction}
+                        {STRINGS.command.handoffAction}
                       </button>
-                    )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-[14px] text-muted">
                     {patient.hospitalId ?? '—'}

@@ -18,8 +18,11 @@ export function errorMessage(error: unknown): string {
 export function isRateLimitError(error: unknown): boolean {
   const status = (error as { customErrorData?: { status?: unknown } } | null)?.customErrorData
     ?.status
-  if (status === 429) return true
-  return /\b429\b|resource_exhausted|quota/i.test(errorMessage(error))
+  // 429: rate limit. 500/503: the model is temporarily overloaded ("high demand").
+  if (status === 429 || status === 500 || status === 503) return true
+  return /\b(429|500|503)\b|resource_exhausted|quota|high demand|overloaded|unavailable/i.test(
+    errorMessage(error),
+  )
 }
 
 export interface RetryOptions {
