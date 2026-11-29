@@ -65,6 +65,8 @@ describe('decideRoute', () => {
 
 describe('routeHandoff', () => {
   beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+    vi.spyOn(remoteConfig, 'getRetriageConfig').mockReturnValue({ redMin: 5, yellowMin: 10 })
     vi.spyOn(remoteConfig, 'getConfig').mockReturnValue({
       ...remoteConfig.REMOTE_CONFIG_DEFAULTS,
       ondevice_enabled: true,
@@ -89,6 +91,7 @@ describe('routeHandoff', () => {
     expect(result.latencyMs).toBe(0)
     expect(result.situation).toContain('M2-007')
     expect(result.triage).toContain('Immediate (RED) by protocol')
+    expect(result.concerns).toContain('Re-check overdue by 5 min: last assessed 10 min ago.')
   })
 
   it('falls back to RULES_ONLY without rejecting when writeHandoff throws', async () => {
@@ -103,6 +106,7 @@ describe('routeHandoff', () => {
     expect(result.route).toBe('RULES_ONLY')
     expect(result.situation).toContain('M2-007')
     expect(result.triage).toContain('Immediate (RED) by protocol')
+    expect(result.concerns).toContain('Re-check overdue by 5 min: last assessed 10 min ago.')
   })
 
   it('resolves to fallback with route RULES_ONLY when getOnDeviceAvailability rejects', async () => {
@@ -116,5 +120,37 @@ describe('routeHandoff', () => {
     expect(result.route).toBe('RULES_ONLY')
     expect(result.situation).toContain('M2-007')
     expect(result.triage).toContain('Immediate (RED) by protocol')
+    expect(result.concerns).toContain('Re-check overdue by 5 min: last assessed 10 min ago.')
+  })
+
+  it('passes Remote Config re-check thresholds through to the model handoff', async () => {
+    vi.stubGlobal('navigator', { onLine: true })
+    vi.spyOn(capability, 'getOnDeviceAvailability').mockResolvedValue('available')
+    const patient = samplePatient()
+    const handoff = handoffModule.fallbackHandoff(patient, Date.now())
+    const writeSpy = vi.spyOn(handoffModule, 'writeHandoff').mockResolvedValue({
+      handoff,
+      route: 'ON_DEVICE',
+    })
+
+    const result = await routeHandoff(patient)
+
+    expect(writeSpy).toHaveBeenCalledWith(patient, {
+      cloudOnly: false,
+      retriage: { redMin: 5, yellowMin: 10 },
+    })
+    expect(result.route).toBe('ON_DEVICE')
+  })
+
+  it('still resolves to fallback if reading the re-check configuration throws', async () => {
+    vi.spyOn(remoteConfig, 'getRetriageConfig').mockImplementation(() => {
+      throw new Error('config failure')
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const result = await routeHandoff(samplePatient())
+
+    expect(result.route).toBe('RULES_ONLY')
+    expect(result.concerns).toBe('None recorded.')
   })
 })

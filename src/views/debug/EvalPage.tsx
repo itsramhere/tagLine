@@ -15,7 +15,7 @@ import {
   withRateLimitRetry,
   type FailureGroup,
 } from '../../ai/evalPacing.ts'
-import { FIXTURE_NOTES } from '../../ai/fixtures.ts'
+import { FIXTURE_SETS, type FixtureSetId } from '../../ai/fixtures.ts'
 
 /**
  * Hidden page (no link points here): runs every fixture note through
@@ -43,7 +43,9 @@ export default function EvalPage() {
   const [timeLeft, setTimeLeft] = useState<string | null>(null)
   const [waiting, setWaiting] = useState<string | null>(null)
   const [onDeviceOnly, setOnDeviceOnly] = useState(false)
+  const [fixtureSetId, setFixtureSetId] = useState<FixtureSetId>('heldout')
   const [copied, setCopied] = useState(false)
+  const notes = FIXTURE_SETS[fixtureSetId]
   const stopRef = useRef(false)
   /** When the last cloud call finished; spans both runs. */
   const lastCloudEndRef = useRef<number | null>(null)
@@ -67,9 +69,9 @@ export default function EvalPage() {
     let usesCloud = cloudOnly
     const runStarted = performance.now()
 
-    for (const [index, fixture] of FIXTURE_NOTES.entries()) {
+    for (const [index, fixture] of notes.entries()) {
       if (stopRef.current) return null
-      setProgress(`${label}: note ${index + 1} of ${FIXTURE_NOTES.length}`)
+      setProgress(`${label}: note ${index + 1} of ${notes.length}`)
       const perNote =
         index > 0
           ? (performance.now() - runStarted) / index
@@ -77,7 +79,7 @@ export default function EvalPage() {
             ? GUESS_MS.cloud
             : GUESS_MS.onDevice
       setTimeLeft(
-        formatDuration((FIXTURE_NOTES.length - index) * perNote + notesAfter * GUESS_MS.cloud),
+        formatDuration((notes.length - index) * perNote + notesAfter * GUESS_MS.cloud),
       )
 
       // One attempt, timed on its own so no waiting counts as latency.
@@ -128,7 +130,7 @@ export default function EvalPage() {
     if (stopRef.current) return null
     return {
       label,
-      summary: summarise(FIXTURE_NOTES, outcomes),
+      summary: summarise(notes, outcomes),
       failures: groupFailures(outcomes),
     }
   }
@@ -140,8 +142,10 @@ export default function EvalPage() {
     const modes = onDeviceOnly ? MODES.slice(0, 1) : MODES
     const done: PageRun[] = []
     for (const [index, mode] of modes.entries()) {
-      const notesAfter = (modes.length - index - 1) * FIXTURE_NOTES.length
-      const run = await runMode(mode.cloudOnly, mode.label, notesAfter)
+      const notesAfter = (modes.length - index - 1) * notes.length
+      const setName = fixtureSetId === 'heldout' ? 'held-out' : 'original'
+      const label = `${mode.label}, ${setName} ${notes.length}`
+      const run = await runMode(mode.cloudOnly, label, notesAfter)
       if (!run) break
       done.push(run)
       setRuns([...done])
@@ -169,12 +173,24 @@ export default function EvalPage() {
     <main id="main" className="min-h-screen bg-bg px-6 py-8 text-text">
       <h1 className="text-[26px] font-extrabold">AI accuracy check</h1>
       <p className="mt-2 max-w-[720px] text-[15px] text-muted">
-        Runs {FIXTURE_NOTES.length} fictional field notes through the extraction prompt, then scores
+        Runs {notes.length} fictional field notes through the extraction prompt, then scores
         the result against hand-labelled inputs and the rules engine. Use Chrome with Gemini Nano
         ready for the on-device row.
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-[15px]">
+          Notes
+          <select
+            value={fixtureSetId}
+            disabled={running}
+            onChange={(event) => setFixtureSetId(event.target.value as FixtureSetId)}
+            className="h-11 border border-line2 bg-bg px-3 text-text disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <option value="original">Original ({FIXTURE_SETS.original.length})</option>
+            <option value="heldout">Held-out ({FIXTURE_SETS.heldout.length})</option>
+          </select>
+        </label>
         <button
           type="button"
           onClick={() => void runAll()}

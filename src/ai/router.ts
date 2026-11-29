@@ -2,7 +2,8 @@ import { getOnDeviceAvailability } from './capability.ts'
 import { extractInputs, type ExtractionResult } from './extractInputs.ts'
 import { fallbackHandoff, writeHandoff } from './handoff.ts'
 import type { AiCallResult } from './models.ts'
-import { getConfig } from '../firebase/remoteConfig.ts'
+import { getConfig, getRetriageConfig } from '../firebase/remoteConfig.ts'
+import { DEFAULT_RETRIAGE_CONFIG } from '../triage/retriage.ts'
 import { EMPTY_INPUTS, type Handoff, type InferenceRoute, type Patient } from '../triage/types.ts'
 
 /**
@@ -97,8 +98,10 @@ export async function routeExtraction(note: string): Promise<AiCallResult<Extrac
 
 export async function routeHandoff(patient: Patient): Promise<Handoff> {
   const started = now()
+  let retriage = DEFAULT_RETRIAGE_CONFIG
 
   try {
+    retriage = getRetriageConfig()
     const online = typeof navigator === 'undefined' ? true : navigator.onLine
     const onDeviceAvailable = (await getOnDeviceAvailability()) === 'available'
     const onDeviceEnabled = getConfig().ondevice_enabled
@@ -112,10 +115,10 @@ export async function routeHandoff(patient: Patient): Promise<Handoff> {
     if (route === 'RULES_ONLY') {
       const at = Date.now()
       recordRoute({ task: 'handoff', route, latencyMs: 0, at })
-      return { ...fallbackHandoff(patient, at), route, latencyMs: 0, at }
+      return { ...fallbackHandoff(patient, at, retriage), route, latencyMs: 0, at }
     }
 
-    const call = await writeHandoff(patient, { cloudOnly: !onDeviceEnabled })
+    const call = await writeHandoff(patient, { cloudOnly: !onDeviceEnabled, retriage })
     const latencyMs = Math.round(now() - started)
     const at = Date.now()
     recordRoute({ task: 'handoff', route: call.route, latencyMs, at })
@@ -125,6 +128,6 @@ export async function routeHandoff(patient: Patient): Promise<Handoff> {
     const latencyMs = Math.round(now() - started)
     const at = Date.now()
     recordRoute({ task: 'handoff', route: 'RULES_ONLY', latencyMs, at })
-    return { ...fallbackHandoff(patient, at), route: 'RULES_ONLY', latencyMs, at }
+    return { ...fallbackHandoff(patient, at, retriage), route: 'RULES_ONLY', latencyMs, at }
   }
 }

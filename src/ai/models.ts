@@ -1,4 +1,4 @@
-import type { GenerativeModel } from 'firebase/ai'
+import type { GenerativeModel, LanguageModelCreateOptions } from 'firebase/ai'
 import type { InferenceRoute } from '../triage/types.ts'
 
 /**
@@ -37,6 +37,10 @@ async function getAiInstance() {
 
 const hybridCache = new Map<string, Promise<GenerativeModel>>()
 
+type PredictableCreateOptions = LanguageModelCreateOptions & {
+  samplingMode: 'most-predictable'
+}
+
 export interface HybridModelOptions {
   /** Cache key: one model per (system prompt, schema) pair. */
   key: string
@@ -54,12 +58,14 @@ export function getHybridJsonModel(options: HybridModelOptions): Promise<Generat
       mode: sdk.InferenceMode.PREFER_ON_DEVICE,
       onDeviceParams: {
         createOptions: {
+          // Only takes effect where Chrome supports the web sampling option.
+          samplingMode: 'most-predictable',
           expectedInputs: [{ type: 'text', languages: ['en'] }],
           expectedOutputs: [{ type: 'text', languages: ['en'] }],
           initialPrompts: [
             { role: 'system', content: [{ type: 'text', value: options.systemPrompt }] },
           ],
-        },
+        } as PredictableCreateOptions,
         promptOptions: { responseConstraint: options.jsonSchema },
       },
       inCloudParams: {

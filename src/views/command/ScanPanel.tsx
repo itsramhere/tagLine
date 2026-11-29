@@ -85,6 +85,9 @@ export default function ScanPanel({ isOpen, onClose }: ScanPanelProps) {
           case 'wrong-incident':
             message = STRINGS.relay.wrongIncident
             break
+          case 'rules-mismatch':
+            message = STRINGS.relay.rulesMismatch(decoded.patient.tagNumber)
+            break
         }
       }
 

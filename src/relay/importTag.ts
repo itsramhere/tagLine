@@ -1,8 +1,20 @@
 import { findPatient, insertPatient, patchPatient } from '../data/localStore.ts'
-import type { PatientHistoryEntry } from '../triage/types.ts'
+import { triage } from '../triage/triage.ts'
+import type { Patient, PatientHistoryEntry } from '../triage/types.ts'
 import type { DecodeResult } from './tagCode.ts'
 
-export type ImportTagResult = 'added' | 'updated' | 'unchanged' | 'wrong-incident'
+export type ImportTagResult = 'added' | 'updated' | 'unchanged' | 'wrong-incident' | 'rules-mismatch'
+
+export function categoryMatchesRules(patient: Patient): boolean {
+  const latest = patient.history.at(-1)
+  if (latest?.kind === 'OVERRIDE') return latest.category === patient.category
+
+  const skips = new Set(patient.notAssessed ?? [])
+  return (
+    triage(patient.inputs, 'START', skips).category === patient.category ||
+    triage(patient.inputs, 'JUMPSTART_AUTO', skips).category === patient.category
+  )
+}
 
 function latestHistoryAt(history: readonly PatientHistoryEntry[]): number {
   let max = -Infinity
@@ -23,6 +35,9 @@ export function importRelayedTag(
 ): ImportTagResult {
   if (decoded.incidentId !== currentIncidentId) {
     return 'wrong-incident'
+  }
+  if (!categoryMatchesRules(decoded.patient)) {
+    return 'rules-mismatch'
   }
 
   const incoming = decoded.patient

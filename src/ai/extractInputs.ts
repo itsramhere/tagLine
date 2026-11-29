@@ -5,6 +5,7 @@ import {
   routeFromInferenceSource,
 } from './models.ts'
 import { CHILD_AGE_CUTOFF_YEARS } from '../triage/triage.ts'
+import { groundExtraction, type GroundingReport } from './grounding.ts'
 import {
   EMPTY_INPUTS,
   type AgeGroup,
@@ -21,7 +22,8 @@ import {
  * only emit valid JSON: there is no "please reply with JSON" parsing to do.
  *
  * The AI never decides the tag. It fills `TriageInputs` and offers
- * `aiCategory` for cross-checking only.
+ * `aiCategory` for cross-checking only. Both inference routes pass through
+ * deterministic grounding against the note before returning observations.
  */
 
 export interface ExtractionResult {
@@ -211,6 +213,7 @@ export function parseExtraction(raw: string): ExtractionResult {
 export interface ExtractionCall {
   result: ExtractionResult
   route: 'ON_DEVICE' | 'CLOUD'
+  grounding: GroundingReport
 }
 
 /**
@@ -240,8 +243,10 @@ export async function extractInputs(
         jsonSchema: EXTRACTION_SCHEMA,
       })
   const { response } = await model.generateContent(buildExtractionPrompt(note))
+  const grounded = groundExtraction(note, parseExtraction(response.text()))
   return {
-    result: parseExtraction(response.text()),
+    result: grounded.result,
     route: routeFromInferenceSource(response.inferenceSource),
+    grounding: grounded.report,
   }
 }

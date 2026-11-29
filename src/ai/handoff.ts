@@ -6,6 +6,12 @@ import {
 } from './models.ts'
 import { STRINGS } from '../strings.ts'
 import { medicShortId } from '../triage/medicShortId.ts'
+import {
+  DEFAULT_RETRIAGE_CONFIG,
+  dueForRetriage,
+  lastAssessedAt,
+  type RetriageConfig,
+} from '../triage/retriage.ts'
 import { CATEGORY_ORDER, type AgeGroup, type Handoff, type Patient, type TriageInputs } from '../triage/types.ts'
 import { QUESTIONS } from '../views/medic/questions.ts'
 
@@ -41,7 +47,7 @@ Rules:
 - Never name, repeat, or suggest any triage category, colour, or priority. The protocol's tag is added separately.
 - situation: age group, tag number, medic, and when tagged.
 - findings: vital signs, observations, and injuries. Say "No findings recorded." if none.
-- concerns: items not assessed, review flags, or key watches. Say "None recorded." if none.`
+- concerns: items not assessed, overdue re-checks, review flags, or key watches. Say "None recorded." if none.`
 
 const MAX_FIELD_CHARS = 300
 const MAX_NOTE_CHARS = 400
@@ -113,18 +119,26 @@ function recheckCount(patient: Patient): number {
  * Compact plain-text fact sheet sent to the model. Never includes `category`,
  * `aiCategory`, or `rulesReasonPath`.
  */
-export function buildHandoffFacts(patient: Patient, now: number): string {
+export function buildHandoffFacts(
+  patient: Patient,
+  now: number,
+  retriage: RetriageConfig = DEFAULT_RETRIAGE_CONFIG,
+): string {
   const observations = describeInputs(patient.inputs)
   const injuries = patient.injuries.map((item) => item.trim()).filter(Boolean)
   const notAssessed = notAssessedLabels(patient)
   const note = patient.note.trim().slice(0, MAX_NOTE_CHARS)
   const mins = minutesSince(patient.createdAtClient, now)
+  const recheck = dueForRetriage({ ...patient, status: 'ON_SCENE' }, now, retriage)
 
   return [
     `Tag: ${patient.tagNumber} (Medic ${medicShortId(patient)})`,
     `Age group: ${patient.ageGroup}`,
     `Tagged: ${formatClockTime(patient.createdAtClient)} (${mins} min ago)`,
     `Re-checks: ${recheckCount(patient)}`,
+    recheck.due
+      ? `Re-check: overdue by ${recheck.overdueByMin} min (last assessed ${minutesSince(lastAssessedAt(patient), now)} min ago)`
+      : 'Re-check: not overdue',
     `Observations: ${observations.length > 0 ? observations.join(', ') : 'none'}`,
     `Injuries: ${injuries.length > 0 ? injuries.join(', ') : 'none'}`,
     `Not assessed: ${notAssessed.length > 0 ? notAssessed.join(', ') : 'none'}`,
@@ -145,7 +159,11 @@ export function triageLine(patient: Patient): string {
 }
 
 /** Deterministic handoff template used when offline without Nano or on AI error. */
-export function fallbackHandoff(patient: Patient, now: number): HandoffBody {
+export function fallbackHandoff(
+  patient: Patient,
+  now: number,
+  retriage: RetriageConfig = DEFAULT_RETRIAGE_CONFIG,
+): HandoffBody {
   const ageLabel = AGE_LABELS[patient.ageGroup]
   const mins = minutesSince(patient.createdAtClient, now)
   const situation = `${ageLabel}, tag ${patient.tagNumber}, tagged ${formatClockTime(patient.createdAtClient)} (${mins} min ago).`
@@ -167,6 +185,15 @@ export function fallbackHandoff(patient: Patient, now: number): HandoffBody {
   const notAssessed = notAssessedLabels(patient)
   if (notAssessed.length > 0) {
     concernParts.push(`Not assessed: ${notAssessed.join(', ')}.`)
+  }
+  const recheck = dueForRetriage({ ...patient, status: 'ON_SCENE' }, now, retriage)
+  if (recheck.due) {
+    concernParts.push(
+      STRINGS.command.handoffRecheckOverdue(
+        recheck.overdueByMin,
+        minutesSince(lastAssessedAt(patient), now),
+      ),
+    )
   }
   if (patient.needsReview) {
     concernParts.push('Flagged for review: AI reading differed from the protocol.')
@@ -210,7 +237,12 @@ function cleanField(value: unknown, fallback: string, ownCategory: Patient['cate
  * Empty, missing, or cross-category fields fall back individually to
  * `fallbackHandoff`. `triage` is always overwritten with `triageLine(patient)`.
  */
-export function parseHandoff(raw: string, patient: Patient, now: number): HandoffBody {
+export function parseHandoff(
+  raw: string,
+  patient: Patient,
+  now: number,
+  retriage: RetriageConfig = DEFAULT_RETRIAGE_CONFIG,
+): HandoffBody {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -223,7 +255,7 @@ export function parseHandoff(raw: string, patient: Patient, now: number): Handof
   }
 
   const record = parsed as Record<string, unknown>
-  const fallback = fallbackHandoff(patient, now)
+  const fallback = fallbackHandoff(patient, now, retriage)
 
   return {
     situation: cleanField(record.situation, fallback.situation, patient.category),
@@ -246,7 +278,7 @@ export interface HandoffCall {
  */
 export async function writeHandoff(
   patient: Patient,
-  options: { cloudOnly?: boolean } = {},
+  options: { cloudOnly?: boolean; retriage?: RetriageConfig } = {},
 ): Promise<HandoffCall> {
   const model = options.cloudOnly
     ? await getCloudModel({
@@ -261,9 +293,9 @@ export async function writeHandoff(
       })
 
   const now = Date.now()
-  const { response } = await model.generateContent(buildHandoffFacts(patient, now))
+  const { response } = await model.generateContent(buildHandoffFacts(patient, now, options.retriage))
   return {
-    handoff: parseHandoff(response.text(), patient, now),
+    handoff: parseHandoff(response.text(), patient, now, options.retriage),
     route: routeFromInferenceSource(response.inferenceSource),
   }
 }

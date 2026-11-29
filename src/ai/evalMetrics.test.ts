@@ -6,7 +6,7 @@ import {
   type EvalOutcome,
   type FixtureNote,
 } from './evalMetrics.ts'
-import { FIXTURE_NOTES } from './fixtures.ts'
+import { FIXTURE_NOTES, FIXTURE_SETS, HELDOUT_NOTES } from './fixtures.ts'
 import { triage } from '../triage/triage.ts'
 import { EMPTY_INPUTS, type TriageInputs } from '../triage/types.ts'
 
@@ -25,17 +25,45 @@ describe('fixtures', () => {
     }
   })
 
-  it.each(FIXTURE_NOTES.map((f) => [f.id, f] as const))(
-    '%s: labelled inputs give the expected category',
-    (_id, fixture) => {
-      expect(triage(fixture.inputs, 'JUMPSTART_AUTO').category).toBe(fixture.expectedCategory)
-    },
-  )
+  describe.each(Object.entries(FIXTURE_SETS))('%s', (_setId, notes) => {
+    it.each(notes.map((f) => [f.id, f] as const))(
+      '%s: labelled inputs give the expected category',
+      (_id, fixture) => {
+        expect(triage(fixture.inputs, 'JUMPSTART_AUTO').category).toBe(fixture.expectedCategory)
+      },
+    )
 
-  it('labels every input field explicitly', () => {
-    for (const fixture of FIXTURE_NOTES) {
-      expect(Object.keys(fixture.inputs).sort()).toEqual(Object.keys(EMPTY_INPUTS).sort())
+    it('labels every input field explicitly', () => {
+      for (const fixture of notes) {
+        expect(Object.keys(fixture.inputs).sort()).toEqual(Object.keys(EMPTY_INPUTS).sort())
+        expect(Object.values(fixture.inputs)).not.toContain(undefined)
+      }
+    })
+  })
+
+  it('has exactly twenty held-out notes, all tagged heldout', () => {
+    expect(HELDOUT_NOTES).toHaveLength(20)
+    for (const fixture of HELDOUT_NOTES) {
+      expect(fixture.tags).toContain('heldout')
+      expect(fixture.id).toMatch(/^ho-/)
     }
+  })
+
+  it('has unique ids across both sets', () => {
+    const allNotes = [...FIXTURE_NOTES, ...HELDOUT_NOTES]
+    expect(new Set(allNotes.map((f) => f.id)).size).toBe(allNotes.length)
+  })
+
+  it('covers every category and both adults and children in the held-out set', () => {
+    expect(new Set(HELDOUT_NOTES.map((f) => f.expectedCategory))).toEqual(
+      new Set(['RED', 'YELLOW', 'GREEN', 'BLACK', null]),
+    )
+    const tags = new Set(HELDOUT_NOTES.flatMap((f) => f.tags))
+    expect(tags.has('adult')).toBe(true)
+    expect(tags.has('child')).toBe(true)
+    expect(HELDOUT_NOTES.filter((f) => f.inputs.ageYears !== null && f.inputs.ageYears < 8).length)
+      .toBeGreaterThanOrEqual(5)
+    expect(HELDOUT_NOTES.some((f) => f.inputs.ageYears !== null && f.inputs.ageYears >= 8)).toBe(true)
   })
 })
 
@@ -152,6 +180,13 @@ describe('summarise', () => {
 })
 
 describe('toMarkdown', () => {
+  it('keeps the fixture set and note count in the run label', () => {
+    const label = 'Prefer on-device (Gemini Nano), held-out 20'
+    const summary = summarise(HELDOUT_NOTES, [])
+    const row = toMarkdown([{ label, summary }]).split('\n')[2]
+    expect(row).toContain(`| ${label} | 20 |`)
+  })
+
   it('renders one row per run with dashes where there is no data', () => {
     const summary = summarise([], [])
     const markdown = toMarkdown([{ label: 'Cloud only', summary }])

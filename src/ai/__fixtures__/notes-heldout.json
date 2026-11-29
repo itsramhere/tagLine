@@ -1,0 +1,382 @@
+[
+  {
+    "id": "ho-airway-loader",
+    "tags": ["adult", "airway", "messy", "heldout"],
+    "note": "Loading bay casualty, 47 y/o man in a warehouse apron. Unable to walk. Initially apnoeic; jaw lifted to reposition airway and spontaneous respirations returned, now sixteen per minute.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": true,
+      "respRate": 16,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 47,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "ho-child-slow-rhythm",
+    "tags": ["child", "messy", "heldout"],
+    "note": "Blue mitten beside seat 18. Patient is four years old, cannot walk, spontaneous breathing at RR 14, pulse present. AVPU U, unresponsive.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 14,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 4,
+      "pulse": true,
+      "avpu": "U",
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "ho-child-rescue-return",
+    "tags": ["child", "airway", "messy", "heldout"],
+    "note": "two year old by the overturned buggy cannot walk no spontaneous breaths at first repositioning the airway did not bring any breaths pulse palpable gave five rescue breaths and spontaneous breathing returned",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 2,
+      "pulse": true,
+      "avpu": null,
+      "breathingAfterRescueBreaths": true
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "ho-adult-perfusion",
+    "tags": ["adult", "messy", "heldout"],
+    "note": "Cap refill four seconds, rad pulse present. 63 y/o female, RR 28 with spontaneous breathing. Cannot walk; follows simple commands. Bystander says her shopping is still inside.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 28,
+      "radialPulse": true,
+      "capRefillSec": 4,
+      "followsCommands": true,
+      "ageYears": 63,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "RED"
+  },
+  {
+    "id": "ho-seat-thirty",
+    "tags": ["adult", "messy", "heldout"],
+    "note": "She points out bus seat 12 was hers. Twenty-nine years old, unable to walk, breathing about thirty a minute, rad pulse present, cap refill under 2 seconds, follows my simple commands.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 30,
+      "radialPulse": true,
+      "capRefillSec": 2,
+      "followsCommands": true,
+      "ageYears": 29,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "ho-radio-check",
+    "tags": ["adult", "messy", "heldout"],
+    "note": "Radio check at 09:42. M 56 y/o. Obeys simple commands. Cap refill 1 sec, radial palpable, breathing spontaneously RR 18. Unable to walk owing to ankle injury. Grey overalls.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 18,
+      "radialPulse": true,
+      "capRefillSec": 1,
+      "followsCommands": true,
+      "ageYears": 56,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "ho-child-voice",
+    "tags": ["child", "messy", "heldout"],
+    "note": "AVPU V, responds to voice. Six y/o girl under a checked blanket, cannot walk. Pulse present, cap refill two seconds. Breathing on her own, counted forty-five respirations in a minute.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 45,
+      "radialPulse": null,
+      "capRefillSec": 2,
+      "followsCommands": null,
+      "ageYears": 6,
+      "pulse": true,
+      "avpu": "V",
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "ho-child-alert",
+    "tags": ["child", "heldout"],
+    "note": "Three-year-old boy beside the picnic stall. Alert. Unable to walk because his foot is trapped. Spontaneous respirations exactly fifteen per minute; palpable pulse and capillary refill one second.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 15,
+      "radialPulse": null,
+      "capRefillSec": 1,
+      "followsCommands": null,
+      "ageYears": 3,
+      "pulse": true,
+      "avpu": "A",
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "YELLOW"
+  },
+  {
+    "id": "ho-walk-platform",
+    "tags": ["adult", "messy", "heldout"],
+    "note": "44 y/o station cleaner walking independently along the platform towards our flag. Says the fallen sign was next to seat 32. Dust on jacket.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 44,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "ho-walk-parent",
+    "tags": ["adult", "messy", "heldout"],
+    "note": "red coat woman aged thirty-one ambulatory has 2 kids with her and wants someone to collect their school bags shallow scratch on chin",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 31,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "ho-walk-recount",
+    "tags": ["adult", "messy", "heldout"],
+    "note": "Respirations counted at 46 per minute. Seventy-two-year-old man, walked unaided from the cafe to this chair and is seated now. Flour all over his sleeves.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": 46,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 72,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "ho-walk-small-boots",
+    "tags": ["child", "heldout"],
+    "note": "Little girl aged five has walked independently from the play tent to the cones. Muddy boots, lost her hat, small graze on elbow.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 5,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "ho-walk-ticket",
+    "tags": ["child", "messy", "heldout"],
+    "note": "Ticket number 19 in his hand. Boy is 7 y/o, walking unaided beside the fence, asking for his grandad. Torn trouser pocket.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 7,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "ho-walk-runner",
+    "tags": ["adult", "messy", "heldout"],
+    "note": "Seventeen y/o race volunteer wearing bib 28; ambulatory, bringing water bottles to the assembly point. Complains only of a scraped palm.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 17,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "GREEN"
+  },
+  {
+    "id": "ho-airway-no-return",
+    "tags": ["adult", "airway", "heldout"],
+    "note": "Kitchen worker aged 58, unable to walk, no spontaneous respirations at initial check. Repositioned head and jaw to open airway; still no spontaneous respirations afterward. Found near the service hatch.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 58,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "BLACK"
+  },
+  {
+    "id": "ho-child-pulseless",
+    "tags": ["child", "airway", "messy", "heldout"],
+    "note": "1 y/o infant carried out in a yellow coat. Cannot walk. No breathing before or after airway repositioning. Checked for a pulse, none palpable.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 1,
+      "pulse": false,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": "BLACK"
+  },
+  {
+    "id": "ho-child-rescue-no-return",
+    "tags": ["child", "airway", "messy", "heldout"],
+    "note": "Seven-year-old near the ticket kiosk cannot walk apnoeic on first check airway repositioning left him apnoeic pulse is present five rescue breaths completed and still no spontaneous breathing",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 7,
+      "pulse": true,
+      "avpu": null,
+      "breathingAfterRescueBreaths": false
+    },
+    "expectedCategory": "BLACK"
+  },
+  {
+    "id": "ho-missing-age",
+    "tags": ["adult", "missing", "messy", "heldout"],
+    "note": "Dispatch time 14:20. Adult delivery driver walking without assistance towards the shelter, sleeve ripped by glass. Age not obtained.",
+    "inputs": {
+      "canWalk": true,
+      "breathing": null,
+      "breathingAfterAirway": null,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": null,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  },
+  {
+    "id": "ho-missing-perfusion",
+    "tags": ["adult", "missing", "messy", "heldout"],
+    "note": "36 y/o man by coach bay 24. Unable to walk, breathing spontaneously at RR 22, follows simple commands, cap refill 2 seconds. No radial pulse assessment recorded.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": true,
+      "breathingAfterAirway": null,
+      "respRate": 22,
+      "radialPulse": null,
+      "capRefillSec": 2,
+      "followsCommands": true,
+      "ageYears": 36,
+      "pulse": null,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  },
+  {
+    "id": "ho-missing-rescue",
+    "tags": ["child", "airway", "missing", "heldout"],
+    "note": "Five-year-old girl found beside the flower stall, cannot walk. Initially no breaths; opening and repositioning her airway produced no breaths either. Pulse palpable. Rescue breaths not yet given.",
+    "inputs": {
+      "canWalk": false,
+      "breathing": false,
+      "breathingAfterAirway": false,
+      "respRate": null,
+      "radialPulse": null,
+      "capRefillSec": null,
+      "followsCommands": null,
+      "ageYears": 5,
+      "pulse": true,
+      "avpu": null,
+      "breathingAfterRescueBreaths": null
+    },
+    "expectedCategory": null
+  }
+]

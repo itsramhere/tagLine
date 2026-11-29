@@ -1,10 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { getCloudModel, getHybridJsonModel } from './models.ts'
 import {
   EXTRACTION_SCHEMA,
   EXTRACTION_SYSTEM_PROMPT,
   buildExtractionPrompt,
+  extractInputs,
   parseExtraction,
 } from './extractInputs.ts'
+
+vi.mock('./models.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./models.ts')>()),
+  getCloudModel: vi.fn(),
+  getHybridJsonModel: vi.fn(),
+}))
 
 const full = {
   canWalk: false,
@@ -22,6 +30,37 @@ const full = {
   ageGroup: 'adult',
   aiCategory: 'RED',
 }
+
+describe('extractInputs grounding', () => {
+  it.each([false, true])('returns a grounding report with cloudOnly=%s', async (cloudOnly) => {
+    const generateContent = vi.fn().mockResolvedValue({
+      response: {
+        text: () =>
+          JSON.stringify({
+            ...full,
+            canWalk: null,
+            breathing: null,
+            respRate: null,
+            radialPulse: true,
+          }),
+        inferenceSource: cloudOnly ? 'in_cloud' : 'on_device',
+      },
+    })
+    const model = { generateContent } as unknown as Awaited<ReturnType<typeof getHybridJsonModel>>
+    vi.mocked(getHybridJsonModel).mockResolvedValue(model)
+    vi.mocked(getCloudModel).mockResolvedValue(model)
+
+    const call = await extractInputs('RR 34', { cloudOnly })
+    expect(call.result.inputs.respRate).toBe(34)
+    expect(call.result.inputs.radialPulse).toBeNull()
+    expect(call.result.inputs.breathingAfterAirway).toBeNull()
+    expect(call.grounding).toEqual({
+      dropped: ['breathingAfterAirway', 'radialPulse'],
+      filled: ['respRate'],
+    })
+    expect(call.route).toBe(cloudOnly ? 'CLOUD' : 'ON_DEVICE')
+  })
+})
 
 describe('buildExtractionPrompt', () => {
   it('wraps the note in a single user turn', () => {
@@ -118,12 +157,12 @@ describe('parseExtraction', () => {
   })
 
   it('derives the age group from a stated age, overriding the model', () => {
-    expect(parseExtraction(JSON.stringify({ ...full, ageYears: 5, ageGroup: 'adult' })).ageGroup).toBe(
-      'child',
-    )
-    expect(parseExtraction(JSON.stringify({ ...full, ageYears: 8, ageGroup: 'child' })).ageGroup).toBe(
-      'adult',
-    )
+    expect(
+      parseExtraction(JSON.stringify({ ...full, ageYears: 5, ageGroup: 'adult' })).ageGroup,
+    ).toBe('child')
+    expect(
+      parseExtraction(JSON.stringify({ ...full, ageYears: 8, ageGroup: 'child' })).ageGroup,
+    ).toBe('adult')
   })
 
   it('falls back to the claimed age group when no age is given', () => {
@@ -137,7 +176,19 @@ describe('parseExtraction', () => {
     const result = parseExtraction(
       JSON.stringify({
         ...full,
-        injuries: ['  open femur fracture ', 'open femur fracture', '', 42, 'burn', 'a', 'b', 'c', 'd', 'e', 'f'],
+        injuries: [
+          '  open femur fracture ',
+          'open femur fracture',
+          '',
+          42,
+          'burn',
+          'a',
+          'b',
+          'c',
+          'd',
+          'e',
+          'f',
+        ],
       }),
     )
     expect(result.injuries).toEqual(['open femur fracture', 'burn', 'a', 'b', 'c', 'd', 'e', 'f'])

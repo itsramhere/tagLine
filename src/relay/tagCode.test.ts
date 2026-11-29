@@ -2,6 +2,7 @@ import jsQR from 'jsqr'
 import { describe, expect, it } from 'vitest'
 import { buildDemoPatients } from '../data/demoSeed.ts'
 import type { Patient } from '../triage/types.ts'
+import { categoryMatchesRules } from './importTag.ts'
 import { qrMatrix } from './qrMatrix.ts'
 import { decodeTag, encodeTag, TAG_CODE_PREFIX } from './tagCode.ts'
 
@@ -132,6 +133,7 @@ describe('tagCode', () => {
 
   it('roundtrips a hand-built worst-case patient with documented truncations', () => {
     const worst = buildWorstCasePatient()
+    expect(categoryMatchesRules(worst)).toBe(true)
     const encoded = encodeTag(worst, INCIDENT_ID)
     const decoded = decodeTag(encoded)
     expect(decoded.ok).toBe(true)
@@ -175,6 +177,7 @@ describe('tagCode', () => {
       expect(encoded.length).toBeLessThanOrEqual(1100)
       const decoded = decodeTag(encoded)
       expect(decoded.ok).toBe(true)
+      if (decoded.ok) expect(categoryMatchesRules(decoded.patient)).toBe(true)
     }
   })
 

@@ -300,6 +300,8 @@ export const STRINGS = {
     handoffFindings: 'Findings',
     handoffTriage: 'Triage',
     handoffConcerns: 'Concerns',
+    handoffRecheckOverdue: (overdue: number, elapsed: number) =>
+      `Re-check overdue by ${overdue} min: last assessed ${elapsed} min ago.`,
     handoffPrepare: 'Prepare handoff',
     handoffWriteAgain: 'Write again',
     handoffWriting: 'Writing handoff…',
@@ -428,6 +430,8 @@ export const STRINGS = {
     updated: (tag: string) => `Updated ${tag}.`,
     alreadyOnBoard: (tag: string) => `${tag} is already on the board.`,
     wrongIncident: 'That code is from another incident.',
+    rulesMismatch: (tag: string) =>
+      `${tag} was not added: its tag doesn't match its observations. Re-tag the patient.`,
     notATag: 'That QR code is not a Tagline tag.',
     noQrInPhoto: 'No QR code found in that image.',
     receivedByQr: 'Received by QR',

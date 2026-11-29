@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STRINGS } from '../strings.ts'
+import type { RetriageConfig } from '../triage/retriage.ts'
 import { EMPTY_INPUTS, type Patient } from '../triage/types.ts'
 import {
   HANDOFF_SCHEMA,
@@ -52,6 +53,9 @@ describe('HANDOFF_SCHEMA & HANDOFF_SYSTEM_PROMPT', () => {
   it('forbids inventing facts or stating a triage category', () => {
     expect(HANDOFF_SYSTEM_PROMPT).toContain('Invent nothing')
     expect(HANDOFF_SYSTEM_PROMPT).toContain('Never name, repeat, or suggest any triage category')
+    expect(HANDOFF_SYSTEM_PROMPT).toContain(
+      '- concerns: items not assessed, overdue re-checks, review flags, or key watches. Say "None recorded." if none.',
+    )
   })
 })
 
@@ -98,6 +102,63 @@ describe('buildHandoffFacts', () => {
     expect(facts).toContain('Re-checks: 1')
     expect(facts).toContain(`Note: ${'x'.repeat(400)}`)
     expect(facts).not.toContain('x'.repeat(401))
+  })
+})
+
+describe('handoff re-check clock', () => {
+  function assessedPatient(minutesAgo: number, overrides: Partial<Patient> = {}): Patient {
+    const at = NOW - minutesAgo * 60_000
+    return makePatient({
+      createdAtClient: NOW - 40 * 60_000,
+      history: [
+        { at, category: 'RED', by: 'medic-2', kind: 'TRIAGE' },
+        { at: NOW - 60_000, category: 'RED', by: 'command', kind: 'OVERRIDE' },
+      ],
+      ...overrides,
+    })
+  }
+
+  it('reports overdue reassessment after transport and before the review flag', () => {
+    const patient = assessedPatient(22, { status: 'TRANSPORTED', needsReview: true })
+
+    expect(buildHandoffFacts(patient, NOW)).toContain(
+      'Re-checks: 0\nRe-check: overdue by 7 min (last assessed 22 min ago)',
+    )
+    expect(fallbackHandoff(patient, NOW).concerns).toBe(
+      'Re-check overdue by 7 min: last assessed 22 min ago. Flagged for review: AI reading differed from the protocol.',
+    )
+  })
+
+  it.each([
+    { category: 'GREEN', minutesAgo: 22 },
+    { category: 'RED', minutesAgo: 5 },
+  ] as const)(
+    'does not report an overdue re-check for $category assessed $minutesAgo min ago',
+    ({ category, minutesAgo }) => {
+      const patient = assessedPatient(minutesAgo, { category })
+
+      expect(buildHandoffFacts(patient, NOW)).toContain('Re-check: not overdue')
+      expect(fallbackHandoff(patient, NOW).concerns).toBe('None recorded.')
+    },
+  )
+
+  it('uses custom thresholds in facts, fallback concerns, and parsed fallback fields', () => {
+    const patient = assessedPatient(22, { status: 'TRANSPORTED' })
+    const shorter: RetriageConfig = { redMin: 10, yellowMin: 20 }
+    const longer: RetriageConfig = { redMin: 30, yellowMin: 60 }
+
+    expect(buildHandoffFacts(patient, NOW, shorter)).toContain(
+      'Re-check: overdue by 12 min (last assessed 22 min ago)',
+    )
+    expect(fallbackHandoff(patient, NOW, shorter).concerns).toBe(
+      'Re-check overdue by 12 min: last assessed 22 min ago.',
+    )
+    expect(parseHandoff('{}', patient, NOW, shorter).concerns).toBe(
+      fallbackHandoff(patient, NOW, shorter).concerns,
+    )
+    expect(buildHandoffFacts(patient, NOW, longer)).toContain('Re-check: not overdue')
+    expect(fallbackHandoff(patient, NOW, longer).concerns).toBe('None recorded.')
+    expect(parseHandoff('{}', patient, NOW, longer).concerns).toBe('None recorded.')
   })
 })
 
